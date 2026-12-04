@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Токены «Кирпичи» (DESIGN.md + исправления ТЗ 6.1): белая основа, один акцент Ember. */
+@theme {
+  --color-ember: #ff5900;
+  --color-ember-pressed: #e04e00;
+  --color-ember-tint: #fff1ea;
+  --color-abyss: #000710;
+  --color-carbon: #15191e;
+  --color-ink: #000000;
+  --color-paper: #ffffff;
+  --color-fog: #f3f3f7;
+  --color-mist: #b9bbc6;
+  --color-steel: #8b8d98;
+  --color-pewter: #6f737b;
+  --color-graphite: #60646c;
+  --color-danger: #d92d20;
+  --color-danger-tint: #fef3f2;
+  --color-success: #12b76a;
+  --color-success-tint: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-tint: #fffaeb;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-tag: 6px;
+  --radius-card: 12px;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "calt" 0, "liga" 0, "cv01", "ss03";
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  letter-spacing: -0.02em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
