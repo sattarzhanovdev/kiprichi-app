@@ -15,3 +15,6 @@ node_modules/
 .next/
 .expo/
 *.tsbuildinfo
+/backend/private_chat_media/
+
+/mobile/builds/
