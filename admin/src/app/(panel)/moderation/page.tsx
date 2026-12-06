@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Select, Spinner, Status, Tabs, Textarea, toast } from "@/components/ui";
@@ -60,7 +61,7 @@ function Listings() {
       <div>
         <div className="mb-3 flex gap-2">
           <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[["PENDING", "На модерации"], ["PUBLISHED", "Опубликованные"], ["REJECTED", "Отклонённые"], ["PAUSED", "Снятые"]]} />
-          <input placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} className="h-10 w-40 rounded-card bg-fog px-3 text-sm outline-none" />
+          <input placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} className="h-10 w-40 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
         </div>
         {list.loading && !list.items.length ? <Spinner /> : !list.items.length ? <Empty text="Очередь пуста" /> : (
           <div className="space-y-2">
@@ -89,7 +90,8 @@ function Listings() {
               <div>
                 <div className="flex items-center gap-2"><Status s={sel.status} />{sel.is_verified ? <Badge tone="ember">Проверенный автор</Badge> : null}</div>
                 <h2 className="mt-2 text-2xl font-semibold">{sel.title}</h2>
-                <div className="text-graphite">{sel.city}, {sel.district} р-н, {sel.address}</div>
+                <div className="text-graphite">{sel.category_name} · {sel.deal_type_name} · {[sel.city, sel.district ? `${sel.district} р-н` : null, sel.address].filter(Boolean).join(", ")}</div>
+                <Link href={`/listings/${sel.id}`} className="mt-1 inline-block text-sm font-medium text-ember hover:underline">Открыть полную страницу объекта →</Link>
               </div>
               <div className="text-right">
                 <div className="tabular text-2xl font-semibold">{money(sel.price, sel.currency)}</div>
@@ -109,12 +111,13 @@ function Listings() {
             </div>
             <p className="mt-4 whitespace-pre-line text-sm">{sel.description || <span className="text-steel">Без описания</span>}</p>
             <div className="mt-4 grid grid-cols-3 gap-x-6 gap-y-1 text-sm">
-              {Object.entries(sel.attributes).map(([k, v]) => (
-                <div key={k} className="flex justify-between border-b border-fog py-1.5"><span className="text-graphite">{k}</span><span>{String(v)}</span></div>
+              {(sel.attributes_list || []).map((a: any) => (
+                <div key={a.label} className="flex justify-between gap-3 border-b border-fog py-1.5"><span className="text-graphite">{a.label}</span><span className="text-right">{a.value}</span></div>
               ))}
             </div>
             <div className="mt-4 rounded-card bg-fog p-3 text-sm">
-              <b>{sel.author.name}</b> · {sel.author.phone} · {sel.author.type} · объявлений: {sel.author_listings}, отклонено: {sel.author_rejected}, жалоб на это: {sel.complaints}
+              <Link href={`/users/${sel.author.id}`} className="font-semibold hover:text-ember">{sel.author.name}</Link> · {sel.author.phone} · {sel.author.type}
+              <div className="mt-1 text-graphite">Всего объявлений: {sel.author_listings} · отклонено: {sel.author_rejected} · жалоб на это объявление: {sel.complaints}</div>
               <div className="text-xs text-pewter">Отправлено {fmtDate(sel.submitted_at)}</div>
             </div>
             <ErrorBox error={error} />
@@ -172,7 +175,7 @@ function Reels() {
               <div className="text-xs text-pewter">{r.author.name} · {r.listing?.title || "без объекта"} · {fmtDate(r.created_at)}</div>
               {status === "PENDING" ? (
                 <>
-                  <input value={comment[r.id] || ""} onChange={(e) => setComment({ ...comment, [r.id]: e.target.value })} placeholder="Комментарий" className="mt-2 h-9 w-full rounded-card bg-fog px-3 text-sm outline-none" />
+                  <input value={comment[r.id] || ""} onChange={(e) => setComment({ ...comment, [r.id]: e.target.value })} placeholder="Комментарий" className="mt-2 h-9 w-full rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
                   <div className="mt-2 flex gap-2">
                     <Button size="sm" onClick={() => act(r, "approve")}>Опубликовать</Button>
                     <Button size="sm" variant="danger" onClick={() => act(r, "reject")}>Отклонить</Button>

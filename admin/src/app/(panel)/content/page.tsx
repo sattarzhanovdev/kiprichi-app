@@ -13,7 +13,7 @@ export default function Content() {
       <Tabs value={kind} onChange={setKind} items={[{ key: "HOME_BLOCK", label: "Блоки главной" }, { key: "ONBOARDING", label: "Онбординг" }, { key: "BANNER", label: "Баннеры" }, { key: "FAQ", label: "FAQ" }, { key: "LEGAL", label: "Документы" }]} />
       <Crud key={kind} endpoint="/content/" params={{ kind }} defaults={{ kind }} fields={[
         { key: "code", label: "Код" }, { key: "title", label: "Заголовок", type: "i18n" }, { key: "body", label: "Текст", type: "i18n", list: kind !== "HOME_BLOCK" },
-        { key: "payload", label: "Данные", type: "json", list: false, default: {} }, { key: "version", label: "Версия", default: "1.0", list: kind === "LEGAL" },
+        { key: "payload", label: "Дополнительно", type: "auto", list: false, default: {} }, { key: "version", label: "Версия", default: "1.0", list: kind === "LEGAL" },
         { key: "sort", label: "Порядок", type: "number", default: 0 }, { key: "is_active", label: "Показывать", type: "bool" },
       ]} />
     </div>

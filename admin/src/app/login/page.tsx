@@ -9,7 +9,8 @@ import { api, tokens } from "@/lib/api";
 export default function Login() {
   const router = useRouter();
   const [step, setStep] = useState<"password" | "code">("password");
-  const [phone, setPhone] = useState("+996555000001");
+  const [phone, setPhone] = useState("");
+  const [testOtp, setTestOtp] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<any>(null);
@@ -23,6 +24,8 @@ export default function Login() {
       if (step === "password") {
         const r = await api("/auth/login/", { method: "POST", body: { phone, password } });
         setPhone(r.phone);
+        setPassword("");
+        setTestOtp(r.test_otp);
         setStep("code");
       } else {
         const r = await api("/auth/verify/", { method: "POST", body: { phone, code } });
@@ -50,7 +53,7 @@ export default function Login() {
       <div className="flex flex-1 items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm space-y-4">
           <h2 className="text-2xl font-semibold">{step === "password" ? "Вход для сотрудников" : "Код подтверждения"}</h2>
-          <p className="text-sm text-graphite">{step === "password" ? "Телефон и пароль сотрудника платформы" : `Мы отправили код на ${phone}. В dev-среде — 0000.`}</p>
+          <p className="text-sm text-graphite">{step === "password" ? "Телефон и пароль сотрудника платформы" : testOtp ? "Введите тестовый код администратора" : `Мы отправили код на ${phone}.`}</p>
           <ErrorBox error={error} />
           {step === "password" ? (
             <>

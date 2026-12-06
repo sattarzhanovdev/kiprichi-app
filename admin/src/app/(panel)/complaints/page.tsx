@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button, PageHeader, Spinner, Status, Table, Tabs, Td, toast } from "@/components/ui";
-import { api, API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import { fmtDate, usePaged } from "@/lib/hooks";
 
 /** A-05: жалобы и апелляции. Подтверждение скрывает объект, восстановление — возвращает. */
@@ -20,7 +20,8 @@ export default function Complaints() {
       toast(e.message);
     }
   };
-  const targetLink = (t: any) => (t.type === "listing" ? `${API_URL}/api/v1/catalog/listings/${t.id}/` : "#");
+  const targetLink = (t: any) => (t.type === "listing" ? `/listings/${t.id}` : t.type === "reel" ? "/reels" : t.account_id ? `/users/${t.account_id}` : "#");
+  const TYPE: Record<string, string> = { listing: "Объявление", reel: "Reels", profile: "Профиль специалиста" };
   return (
     <div>
       <PageHeader title="Жалобы" subtitle="На объявления, Reels и профили специалистов" />
@@ -30,16 +31,26 @@ export default function Complaints() {
           {list.items.map((c) => (
             <tr key={c.id}>
               <Td>
-                <div className="font-medium">{c.target?.title || "—"}</div>
-                <div className="text-xs text-pewter">{c.target?.type} · жалоб на объект: {c.same_target}</div>
-                {c.target?.type === "listing" ? <Link href={targetLink(c.target)} target="_blank" className="text-xs underline">открыть</Link> : null}
+                {c.target ? (
+                  <Link href={targetLink(c.target)} className="group flex items-center gap-3">
+                    <div className="h-14 w-16 shrink-0 overflow-hidden rounded-[10px] bg-fog">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {c.target.cover ? <img src={c.target.cover} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-lg">{c.target.type === "profile" ? "👤" : "🏠"}</div>}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="max-w-56 truncate font-medium group-hover:text-ember">{c.target.title || "—"}</div>
+                      <div className="text-xs text-pewter">{TYPE[c.target.type]} · жалоб на него: {c.same_target}</div>
+                      <div className="text-xs font-medium text-ember">Открыть →</div>
+                    </div>
+                  </Link>
+                ) : "—"}
               </Td>
               <Td><div>{c.reason}</div>{c.comment ? <div className="max-w-xs text-xs text-graphite">{c.comment}</div> : null}</Td>
               <Td><div>{c.author.name}</div><div className="text-xs text-pewter">{c.author.phone} · {fmtDate(c.created_at)}</div></Td>
               <Td><Status s={c.status} />{c.handled_by ? <div className="mt-1 text-xs text-pewter">{c.handled_by}</div> : null}</Td>
               <Td>
                 {["NEW", "IN_PROGRESS", "APPEAL", "CONFIRMED"].includes(c.status) ? (
-                  <input value={decision[c.id] ?? c.decision ?? ""} onChange={(e) => setDecision({ ...decision, [c.id]: e.target.value })} placeholder="Комментарий решения" className="h-9 w-56 rounded-card bg-fog px-3 text-sm outline-none" />
+                  <input value={decision[c.id] ?? c.decision ?? ""} onChange={(e) => setDecision({ ...decision, [c.id]: e.target.value })} placeholder="Комментарий решения" className="h-9 w-56 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
                 ) : <span className="text-sm">{c.decision}</span>}
               </Td>
               <Td className="whitespace-nowrap">

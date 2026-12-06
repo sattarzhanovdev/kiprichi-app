@@ -4,12 +4,14 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 
+import { AutoEditor, humanValue, ListEditor, MultiEditor, ObjectEditor, type ObjKey } from "./FieldEditors";
 import { Badge, Button, ErrorBox, Input, Modal, Select, Spinner, Table, Td, Textarea, toast } from "./ui";
 
 export type Field = {
   key: string;
   label: string;
-  type?: "text" | "number" | "bool" | "json" | "i18n" | "select" | "textarea";
+  type?: "text" | "number" | "bool" | "i18n" | "select" | "textarea" | "obj" | "list" | "multi" | "auto";
+  schema?: ObjKey[]; // для obj: подписанные поля объекта
   options?: [string, string][];
   list?: boolean; // показывать в таблице
   render?: (row: any) => React.ReactNode;
@@ -21,7 +23,8 @@ function showValue(f: Field, row: any) {
   const v = row[f.key];
   if (f.type === "bool") return v ? <Badge tone="success">да</Badge> : <Badge>нет</Badge>;
   if (f.type === "i18n") return v?.ru ?? "";
-  if (f.type === "json") return <code className="text-xs text-graphite">{JSON.stringify(v).slice(0, 60)}</code>;
+  if (f.type === "obj" || f.type === "auto" || f.type === "list") return <span className="text-graphite">{humanValue(v, f.schema)}</span>;
+  if (f.type === "multi") return (Array.isArray(v) ? v : []).map((x: string) => f.options?.find((o) => o[0] === x)?.[1] ?? x).join(", ");
   if (f.type === "select") return f.options?.find((o) => o[0] === String(v))?.[1] ?? v;
   return String(v ?? "");
 }
@@ -36,15 +39,11 @@ export function Crud({ endpoint, fields, title, params, defaults }: { endpoint: 
   const open = (row?: any) => {
     setError(null);
     if (row) {
-      const v: any = { ...row };
-      fields.forEach((f) => {
-        if (f.type === "json") v[f.key] = JSON.stringify(row[f.key] ?? null, null, 2);
-      });
-      setEdit(v);
+      setEdit({ ...row });
     } else {
       const v: any = { ...(defaults || {}) };
       fields.forEach((f) => {
-        if (v[f.key] === undefined) v[f.key] = f.type === "json" ? JSON.stringify(f.default ?? {}, null, 2) : f.type === "i18n" ? { ru: "", ky: "", en: "" } : f.type === "bool" ? (f.default ?? true) : f.default ?? "";
+        if (v[f.key] === undefined) v[f.key] = f.default !== undefined && typeof f.default === "object" ? structuredClone(f.default) : f.type === "i18n" ? { ru: "", ky: "", en: "" } : f.type === "bool" ? (f.default ?? true) : f.default ?? "";
       });
       setEdit(v);
     }
@@ -56,13 +55,7 @@ export function Crud({ endpoint, fields, title, params, defaults }: { endpoint: 
     try {
       const body: any = { ...edit };
       for (const f of fields) {
-        if (f.type === "json") {
-          try {
-            body[f.key] = JSON.parse(edit[f.key] || "null");
-          } catch {
-            throw new Error(`Поле «${f.label}»: неверный JSON`);
-          }
-        }
+        if (f.type === "list" && Array.isArray(body[f.key])) body[f.key] = body[f.key].map((x: string) => x.trim()).filter(Boolean);
         if (f.type === "number" && body[f.key] !== "") body[f.key] = Number(body[f.key]);
       }
       delete body.created_at;
@@ -119,7 +112,10 @@ export function Crud({ endpoint, fields, title, params, defaults }: { endpoint: 
               const set = (val: any) => setEdit({ ...edit, [f.key]: val });
               if (f.type === "bool") return <label key={f.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-[#ff5900]" />{f.label}</label>;
               if (f.type === "select") return <Select key={f.key} label={f.label} value={v ?? ""} onChange={(e) => set(e.target.value)} options={f.options || []} />;
-              if (f.type === "json") return <div key={f.key} className="col-span-2"><Textarea label={`${f.label} (JSON)`} value={v} onChange={(e) => set(e.target.value)} className="font-mono text-xs" rows={5} /></div>;
+              if (f.type === "obj") return <div key={f.key} className="col-span-2"><ObjectEditor label={f.label} value={v} schema={f.schema || []} onChange={set} /></div>;
+              if (f.type === "list") return <div key={f.key} className="col-span-2"><ListEditor label={f.label} value={v} onChange={set} /></div>;
+              if (f.type === "multi") return <div key={f.key} className="col-span-2"><MultiEditor label={f.label} value={v} options={f.options || []} onChange={set} /></div>;
+              if (f.type === "auto") return <div key={f.key} className="col-span-2"><AutoEditor label={f.label} value={v} onChange={set} /></div>;
               if (f.type === "textarea") return <div key={f.key} className="col-span-2"><Textarea label={f.label} value={v ?? ""} onChange={(e) => set(e.target.value)} /></div>;
               if (f.type === "i18n") {
                 const val = v || {};

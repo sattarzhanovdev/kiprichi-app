@@ -35,7 +35,7 @@ export default function Ledger() {
     <div>
       <PageHeader title="Журнал кирпичей" subtitle="Записи нельзя изменить или удалить — только сторнировать новой записью" actions={<Button onClick={() => { setError(null); setModal({}); }}>Ручная операция</Button>} />
       <div className="mb-4 flex gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон или имя" className="h-10 w-72 rounded-card bg-fog px-3 text-sm outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон или имя" className="h-10 w-72 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
         <div className="w-56"><Select value={kind} onChange={(e) => setKind(e.target.value)} options={KINDS} /></div>
       </div>
       {list.loading && !list.items.length ? <Spinner /> : (

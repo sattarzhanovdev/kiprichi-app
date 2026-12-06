@@ -14,7 +14,7 @@ export default function Users() {
   const list = usePaged<any>("/users/", { filter, q });
   return (
     <div>
-      <PageHeader title="Пользователи" subtitle={list.count !== null ? `Всего: ${list.count}` : undefined} actions={<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон, имя, email" className="h-10 w-72 rounded-card bg-fog px-3 text-sm outline-none" />} />
+      <PageHeader title="Пользователи" subtitle={list.count !== null ? `Всего: ${list.count}` : undefined} actions={<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон, имя, email" className="h-10 w-72 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />} />
       <Tabs value={filter} onChange={setFilter} items={[{ key: "", label: "Все" }, { key: "pro", label: "Профессионалы" }, { key: "blocked", label: "Заблокированные" }, { key: "staff", label: "Сотрудники" }]} />
       {list.loading && !list.items.length ? <Spinner /> : (
         <Table head={["Пользователь", "Город", "Роли", "Кирпичи", "Регистрация", "Статус"]} empty={!list.items.length}>

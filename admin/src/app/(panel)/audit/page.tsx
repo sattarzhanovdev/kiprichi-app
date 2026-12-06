@@ -1,8 +1,9 @@
 "use client";
 import { Fragment, useState } from "react";
 
-import { Button, PageHeader, Spinner, Table, Td } from "@/components/ui";
+import { Button, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
 import { fmtDate, usePaged } from "@/lib/hooks";
+import { ACTIONS, changes, ENTITIES, ru } from "@/lib/ru";
 
 /** A-15: неизменяемый журнал аудита платформы. */
 export default function Audit() {
@@ -12,26 +13,26 @@ export default function Audit() {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div>
-      <PageHeader title="Аудит" subtitle="Модерация, деньги, бонусы, доступ к ПД и права — записи нельзя изменить" />
+      <PageHeader title="Журнал действий" subtitle="Кто и что сделал на платформе: модерация, деньги, бонусы, просмотр личных данных. Записи нельзя изменить." />
       <div className="mb-4 flex gap-3">
-        <input value={action} onChange={(e) => setAction(e.target.value)} placeholder="Действие (listing.approve…)" className="h-10 w-72 rounded-card bg-fog px-3 text-sm outline-none" />
-        <input value={entity} onChange={(e) => setEntity(e.target.value)} placeholder="Сущность (Listing, Order…)" className="h-10 w-60 rounded-card bg-fog px-3 text-sm outline-none" />
+        <div className="w-80"><Select value={action} onChange={(e) => setAction(e.target.value)} options={[["", "Все действия"], ...Object.entries(ACTIONS)]} /></div>
+        <div className="w-60"><Select value={entity} onChange={(e) => setEntity(e.target.value)} options={[["", "Все разделы"], ...Object.entries(ENTITIES)]} /></div>
       </div>
       {list.loading && !list.items.length ? <Spinner /> : (
-        <Table head={["Когда", "Кто", "Действие", "Объект", "Комментарий", "IP", ""]} empty={!list.items.length}>
+        <Table head={["Когда", "Кто", "Действие", "Раздел", "Комментарий", "IP-адрес", ""]} empty={!list.items.length}>
           {list.items.map((e) => (
             <Fragment key={e.id}>
               <tr>
                 <Td className="whitespace-nowrap">{fmtDate(e.created_at)}</Td>
                 <Td>{e.actor}</Td>
-                <Td><code className="text-xs">{e.action}</code></Td>
-                <Td><div>{e.entity_type}</div><div className="font-mono text-xs text-pewter">{String(e.entity_id).slice(0, 8)}</div></Td>
+                <Td>{ru(ACTIONS, e.action)}</Td>
+                <Td>{ru(ENTITIES, e.entity_type)}</Td>
                 <Td className="max-w-xs">{e.comment}</Td>
                 <Td className="text-xs">{e.ip}</Td>
-                <Td>{e.before || e.after ? <Button size="sm" variant="ghost" onClick={() => setOpen(open === e.id ? null : e.id)}>Diff</Button> : null}</Td>
+                <Td>{e.before || e.after ? <Button size="sm" variant="ghost" onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? "Скрыть" : "Что изменилось"}</Button> : null}</Td>
               </tr>
               {open === e.id ? (
-                <tr><Td className="bg-fog" /><td colSpan={6} className="bg-fog px-4 py-3"><pre className="text-xs">до: {JSON.stringify(e.before, null, 1)}{"\n"}после: {JSON.stringify(e.after, null, 1)}</pre></td></tr>
+                <tr><Td className="bg-fog" /><td colSpan={6} className="bg-fog px-4 py-3"><div className="space-y-1 text-sm">{changes(e.before, e.after).map((c) => <div key={c.field}><span className="text-graphite">{c.field}:</span> {c.from} → <b>{c.to}</b></div>)}</div></td></tr>
               ) : null}
             </Fragment>
           ))}

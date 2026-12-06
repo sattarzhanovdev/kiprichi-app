@@ -1,4 +1,5 @@
 "use client";
+import { humanize } from "@/lib/ru";
 import { useEffect, useState } from "react";
 
 import { Badge, Button, ErrorBox, Input, Modal, PageHeader, Spinner, Status, Table, Tabs, Td, Textarea, toast } from "@/components/ui";
@@ -38,13 +39,13 @@ export default function Finance() {
   };
   return (
     <div>
-      <PageHeader title="Заказы и платежи" subtitle="Доступ выдаётся только по webhook с валидной подписью" actions={<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон, услуга, ID платежа" className="h-10 w-72 rounded-card bg-fog px-3 text-sm outline-none" />} />
+      <PageHeader title="Заказы и платежи" subtitle="Доступ выдаётся только по webhook с валидной подписью" actions={<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон, услуга, ID платежа" className="h-10 w-72 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />} />
       <Tabs value={status} onChange={setStatus} items={[{ key: "", label: "Все" }, { key: "PAID", label: "Оплачены" }, { key: "PENDING", label: "Ожидают" }, { key: "FAILED,EXPIRED", label: "Неуспешные" }, { key: "REFUNDED", label: "Возвраты" }]} />
       {list.loading && !list.items.length ? <Spinner /> : (
         <Table head={["Заказ", "Клиент", "Сумма", "Статус", "Создан", "Оплачен", ""]} empty={!list.items.length}>
           {list.items.map((o) => (
             <tr key={o.id} className="hover:bg-fog/50">
-              <Td><div className="font-medium">{o.title}</div><div className="font-mono text-xs text-pewter">{String(o.id).slice(0, 8)} · {o.provider_payment_id}</div></Td>
+              <Td><div className="font-medium">{o.title}</div><div className="text-xs text-pewter">№ {String(o.id).slice(0, 8)}</div></Td>
               <Td>{o.account.name}<div className="tabular text-xs text-pewter">{o.account.phone}</div></Td>
               <Td className="tabular font-medium">{money(o.amount, o.currency)}</Td>
               <Td><Status s={o.status} /></Td>
@@ -60,9 +61,9 @@ export default function Finance() {
         <ErrorBox error={error} />
         <h3 className="mb-2 font-semibold">События провайдера</h3>
         {!detail ? <Spinner /> : (
-          <Table head={["Событие", "Подпись", "Время", "Payload"]} empty={!detail.events.length}>
+          <Table head={["Событие", "Подпись", "Время", "Подробности"]} empty={!detail.events.length}>
             {detail.events.map((e: any, i: number) => (
-              <tr key={i}><Td>{e.type}</Td><Td>{e.valid ? <Badge tone="success">валидна</Badge> : <Badge tone="danger">невалидна</Badge>}</Td><Td>{fmtDate(e.at)}</Td><Td><code className="text-xs">{JSON.stringify(e.payload)}</code></Td></tr>
+              <tr key={i}><Td>{e.type}</Td><Td>{e.valid ? <Badge tone="success">валидна</Badge> : <Badge tone="danger">невалидна</Badge>}</Td><Td>{fmtDate(e.at)}</Td><Td className="text-xs text-graphite">{humanize(e.payload)}</Td></tr>
             ))}
           </Table>
         )}

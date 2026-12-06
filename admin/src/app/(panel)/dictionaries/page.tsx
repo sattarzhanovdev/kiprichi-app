@@ -25,7 +25,7 @@ export default function Dictionaries() {
       {tab === "categories" ? (
         <Crud endpoint="/dict/categories/" fields={[
           { key: "code", label: "Код" }, { key: "names", label: "Название", type: "i18n" },
-          { key: "deal_types", label: "Сделки", type: "json", default: ["SALE", "RENT"] }, { key: "icon", label: "Иконка" },
+          { key: "deal_types", label: "Типы сделок", type: "multi", options: [["SALE", "Продажа"], ["RENT", "Аренда"]], default: ["SALE", "RENT"] }, { key: "icon", label: "Иконка" },
           { key: "sort", label: "Порядок", type: "number", default: 0 }, { key: "is_active", label: "Активна", type: "bool" },
         ]} />
       ) : null}
@@ -39,7 +39,7 @@ export default function Dictionaries() {
                 { key: "type", label: "Тип", type: "select", options: TYPES }, { key: "unit", label: "Ед." },
                 { key: "required", label: "Обязательное", type: "bool", default: false }, { key: "filterable", label: "В фильтрах", type: "bool", default: false },
                 { key: "public", label: "Публичное", type: "bool", default: true }, { key: "key", label: "Ключевое", type: "bool", default: false },
-                { key: "validation", label: "Валидация", type: "json", list: false, default: {} }, { key: "sort", label: "Порядок", type: "number", default: 0 },
+                { key: "validation", label: "Допустимые значения", type: "obj", schema: [{ key: "min", label: "Минимум" }, { key: "max", label: "Максимум" }], list: false, default: {} }, { key: "sort", label: "Порядок", type: "number", default: 0 },
               ]} />
               <div className="mt-8 mb-4 w-72"><Select label="Варианты значений для параметра" value={attr} onChange={(e) => setAttr(e.target.value)} options={[["", "Выберите enum-параметр…"], ...((attrs.data || []).filter((a) => a.type.includes("enum")).map((a) => [a.id, a.names?.ru || a.code]) as [string, string][])]} /></div>
               {attr ? <Crud endpoint="/dict/options/" params={{ attribute: attr }} defaults={{ attribute: attr }} fields={[{ key: "code", label: "Код" }, { key: "names", label: "Название", type: "i18n" }, { key: "sort", label: "Порядок", type: "number", default: 0 }]} /> : null}

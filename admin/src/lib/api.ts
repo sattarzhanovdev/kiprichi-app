@@ -1,5 +1,9 @@
 /** Клиент admin-api: JWT сотрудника в localStorage, автообновление токена, единый формат ошибок DRF. */
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8010").replace(/\/$/, "");
+const basePath = process.env.NEXT_PUBLIC_ADMIN_PATH || "";
+const loginPath = `${basePath}/login`;
+const apiOrigin = () => (
+  process.env.NEXT_PUBLIC_API_URL || (basePath ? window.location.origin : "http://localhost:8010")
+).replace(/\/$/, "");
 
 export class ApiError extends Error {
   code: string;
@@ -33,7 +37,7 @@ export const tokens = store;
 
 async function refresh(): Promise<boolean> {
   if (!store.refresh) return false;
-  const r = await fetch(`${API_URL}/api/v1/auth/token/refresh/`, {
+  const r = await fetch(`${apiOrigin()}/api/v1/auth/token/refresh/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh: store.refresh }),
@@ -48,7 +52,7 @@ async function refresh(): Promise<boolean> {
 }
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; params?: Record<string, any>; headers?: Record<string, string> } = {}, retry = true): Promise<T> {
-  const url = new URL(path.startsWith("http") ? path : `${API_URL}${path.startsWith("/api") ? "" : "/admin-api"}${path}`);
+  const url = new URL(path.startsWith("http") ? path : `${apiOrigin()}${path.startsWith("/api") ? "" : "/admin-api"}${path}`);
   Object.entries(opts.params || {}).forEach(([k, v]) => v !== undefined && v !== "" && v !== null && url.searchParams.set(k, String(v)));
   const r = await fetch(url, {
     method: opts.method || "GET",
@@ -63,7 +67,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   if (r.status === 401 && retry && (await refresh())) return api(path, opts, false);
   if (r.status === 401) {
     store.clear();
-    if (typeof window !== "undefined" && !location.pathname.startsWith("/login")) location.href = "/login";
+    if (typeof window !== "undefined" && location.pathname.replace(/\/$/, "") !== loginPath) location.assign(loginPath);
   }
   if (r.status === 204) return undefined as T;
   const data = await r.json().catch(() => null);
