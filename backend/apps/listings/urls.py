@@ -1,8 +1,16 @@
 from django.urls import path
 
-from . import views
+from . import chat_views, views
 
 urlpatterns = [
+    path("chat/", chat_views.inbox),
+    path("chat/unread/", chat_views.chat_unread),
+    path("chat/<uuid:pk>/", chat_views.chat_messages),
+    path("chat/<uuid:pk>/read/", chat_views.mark_chat_read),
+    path("chat/<uuid:pk>/attachments/<uuid:message_id>/preview/<int:page_number>/", chat_views.chat_pdf_preview),
+    path("chat/<uuid:pk>/attachments/<uuid:message_id>/", chat_views.chat_attachment),
+    path("catalog/listings/<uuid:pk>/chat/", chat_views.start_chat),
+    path("listings/<uuid:pk>/coauthors/", chat_views.listing_coauthors),
     path("catalog/listings/", views.CatalogList.as_view()),
     path("catalog/listings/count/", views.catalog_count),
     path("catalog/listings/map/", views.catalog_map),
@@ -19,6 +27,7 @@ urlpatterns = [
     path("reels/<uuid:pk>/events/", views.reel_event),
     path("reels/<uuid:pk>/like/", views.reel_like),
     path("reels/mine/", views.MyReels.as_view()),
+    path("reels/mine/<uuid:pk>/", views.MyReelDetail.as_view()),
     path("complaints/", views.complaints),
     path("me/favorites/", views.FavoritesView.as_view()),
     path("me/saved-searches/", views.SavedSearches.as_view()),

@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.crm",
     "apps.billing",
     "apps.rewards",
+    "apps.exchange",
     "apps.adminapi",
 ]
 
@@ -91,7 +92,12 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+
+if os.environ.get("DJANGO_BEHIND_HTTPS_PROXY") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 DATA_UPLOAD_MAX_MEMORY_SIZE = 200 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
@@ -132,6 +138,8 @@ SPECTACULAR_SETTINGS = {
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "fake")
 OTP_FAKE_CODE = os.environ.get("OTP_FAKE_CODE", "0000")  # работает только при SMS_PROVIDER=fake
 OTP_LENGTH = 4
+# Номера с фиксированным кодом OTP_FAKE_CODE в prod (через запятую, E.164): для ревью App Store/Google Play.
+OTP_TEST_PHONES = {p.strip() for p in os.environ.get("OTP_TEST_PHONES", "").split(",") if p.strip()}
 OTP_TTL_SECONDS = 300
 GEOCODER = os.environ.get("GEOCODER", "nominatim")  # адаптер геокодинга
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "fake")
@@ -144,3 +152,16 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {"kirpichi": {"handlers": ["console"], "level": "INFO"}},
 }
+
+# Separate from MEDIA_ROOT, which is served publicly.
+CHAT_MEDIA_ROOT = os.environ.get("CHAT_MEDIA_ROOT", BASE_DIR / "private_chat_media")
+
+ADMIN_TEST_OTP_CODE = os.environ.get("ADMIN_TEST_OTP_CODE", "")
+
+SMS_NIKITA_LOGIN = os.environ.get("SMS_NIKITA_LOGIN", "")
+SMS_NIKITA_PASSWORD = os.environ.get("SMS_NIKITA_PASSWORD", "")
+SMS_NIKITA_SENDER = os.environ.get("SMS_NIKITA_SENDER", "")
+SMS_NIKITA_OTP_API_KEY = os.environ.get("SMS_NIKITA_OTP_API_KEY", "")
+
+CHATFLOW_API_TOKEN = os.environ.get("CHATFLOW_API_TOKEN", "")
+CHATFLOW_INSTANCE_ID = os.environ.get("CHATFLOW_INSTANCE_ID", "")

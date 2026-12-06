@@ -47,7 +47,8 @@ class B2BAccess(IsAuthenticatedActive):
     """Шаги 1–3: аутентификация, одобренная роль, членство. Кладёт request.workspace и request.membership."""
 
     def has_permission(self, request, view):
-        super().has_permission(request, view)
+        if not super().has_permission(request, view):
+            return False  # без входа — 401, а не ошибка при поиске кабинета
         from apps.accounts.services import resolve_workspace
 
         resolve_workspace(request)  # бросает ApiError с кодом причины

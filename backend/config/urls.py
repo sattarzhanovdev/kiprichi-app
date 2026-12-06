@@ -17,6 +17,7 @@ urlpatterns = [
     path("api/v1/", include("apps.crm.urls")),
     path("api/v1/", include("apps.billing.urls")),
     path("api/v1/", include("apps.rewards.urls")),
+    path("api/v1/", include("apps.exchange.urls")),
     path("admin-api/", include("apps.adminapi.urls")),
     path("pay/fake/<uuid:order_id>/", fake_payment_page, name="fake-payment"),
     path("legal/<str:doc>/", legal_page),

@@ -1,0 +1,76 @@
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api, admin, cabinet]
+    environment:
+      KIRPICHI_DOMAIN: ${KIRPICHI_DOMAIN:?Set KIRPICHI_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  admin:
+    build: ./admin
+    restart: unless-stopped
+
+  cabinet:
+    build: ./cabinet
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${KIRPICHI_DOMAIN:?Set KIRPICHI_DOMAIN}
+      DJANGO_BEHIND_HTTPS_PROXY: "1"
+      PUBLIC_BASE_URL: https://${KIRPICHI_DOMAIN:?Set KIRPICHI_DOMAIN}
+      POSTGRES_HOST: db
+      POSTGRES_DB: kirpichi
+      POSTGRES_USER: kirpichi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      SERVE_MEDIA: "1"
+      CHATFLOW_API_TOKEN: ${CHATFLOW_API_TOKEN:-}
+      CHATFLOW_INSTANCE_ID: ${CHATFLOW_INSTANCE_ID:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-fake}
+      SMS_NIKITA_LOGIN: ${SMS_NIKITA_LOGIN:-}
+      SMS_NIKITA_PASSWORD: ${SMS_NIKITA_PASSWORD:-}
+      SMS_NIKITA_SENDER: ${SMS_NIKITA_SENDER:-}
+      SMS_NIKITA_OTP_API_KEY: ${SMS_NIKITA_OTP_API_KEY:-}
+      OTP_TEST_PHONES: ${OTP_TEST_PHONES:-}
+      MEDIA_ROOT: /data/media
+      CHAT_MEDIA_ROOT: /data/private-chat
+    volumes:
+      - public_media:/data/media
+      - private_chat:/data/private-chat
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kirpichi
+      POSTGRES_USER: kirpichi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kirpichi", "-d", "kirpichi"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - database:/var/lib/postgresql/data
+
+volumes:
+  caddy_data:
+  caddy_config:
+  database:
+  public_media:
+  private_chat:

@@ -5,6 +5,7 @@
 """
 import hashlib
 import math
+import re
 import threading
 import time
 
@@ -47,7 +48,9 @@ def _short_address(a: dict):
     if road and not road.startswith(("ул.", "пр.", "мкр", "бул.", "пер.")) and "проспект" not in road:
         road = f"ул. {road}"
     num = a.get("house_number")
-    return f"{road}, {num}" if road and num else road or a.get("suburb") or ""
+    locality = a.get("suburb") or a.get("quarter") or a.get("neighbourhood") or ""
+    street = road or locality
+    return f"{street}, {num}" if street and num else street
 
 
 def match_district(city_id, lat, lng, address: dict | None = None):
@@ -83,28 +86,38 @@ def _item(raw, city_id):
     }
 
 
+def _house_key(value):
+    return re.sub(r"\s+", "", str(value or "")).casefold()
+
+
 def search(q, city=None, limit=6):
     """Подсказки адресов с координатами."""
     if getattr(settings, "GEOCODER", "nominatim") != "nominatim":
         return []
     q = q.strip()
+    match = re.search(r"\b(\d+[a-zа-я]?(?:[/\-]\d+[a-zа-я]?)?)$", q, re.IGNORECASE)
+    requested_house = _house_key(match.group(1)) if match else ""
     city_name = city.name_ru if city else ""
     query = q if not city_name or city_name.lower() in q.lower() else f"{q}, {city_name}"
-    params = {"q": query, "countrycodes": "kg", "limit": limit}
+    params = {"q": query, "countrycodes": "kg", "limit": max(limit, 12)}
     if city:
+        params["bounded"] = 1
         params["viewbox"] = f"{city.lng - 0.25},{city.lat + 0.2},{city.lng + 0.25},{city.lat - 0.2}"
     try:
-        raw = _cached(f"s:{query}", lambda: _nominatim("search", params))
+        raw = _cached(f"s2:{city.id if city else ''}:{query}:{params['limit']}", lambda: _nominatim("search", params))
     except Exception:
         return []
     seen, out = set(), []
+    if requested_house:
+        raw = sorted(raw, key=lambda item: _house_key(item.get("address", {}).get("house_number")) != requested_house)
     for r in raw:
         it = _item(r, city.id if city else None)
-        key = (it["title"], round(it["lat"], 4))
+        it["matches_house"] = bool(requested_house and _house_key(r.get("address", {}).get("house_number")) == requested_house)
+        key = (it["title"], round(it["lat"], 5), round(it["lng"], 5))
         if key not in seen:
             seen.add(key)
             out.append(it)
-    return out
+    return out[:limit]
 
 
 def reverse(lat, lng, city=None):
@@ -115,5 +128,10 @@ def reverse(lat, lng, city=None):
     if not raw or "lat" not in raw:
         return None
     it = _item(raw, city.id if city else None)
-    it["lat"], it["lng"] = lat, lng  # точка пользователя важнее центра здания
+    # Reverse lookup returns a nearby mapped feature. Preserve the selected pin.
+    distance_m = 111_200 * math.hypot(it["lat"] - lat, (it["lng"] - lng) * math.cos(math.radians(lat)))
+    if distance_m > 45:
+        it["address"] = ""
+        it["has_house"] = False
+    it["lat"], it["lng"] = lat, lng
     return it

@@ -92,6 +92,7 @@ class Device(BaseModel):
 class OtpRequest(BaseModel):
     phone = models.CharField(max_length=20, db_index=True)
     code_hash = models.CharField(max_length=128)
+    provider_token = models.CharField(max_length=128, blank=True, default="")
     expires_at = models.DateTimeField()
     attempts = models.IntegerField(default=0)
     ip = models.CharField(max_length=64, blank=True)

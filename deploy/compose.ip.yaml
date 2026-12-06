@@ -1,0 +1,12 @@
+services:
+  proxy:
+    image: caddy:2.11.9
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile.ip:/etc/caddy/Caddyfile:ro
+  api:
+    environment:
+      ADMIN_TEST_OTP_CODE: ${ADMIN_TEST_OTP_CODE:-}
+      GUNICORN_CMD_ARGS: "--workers 1 --threads 8 --timeout 300"

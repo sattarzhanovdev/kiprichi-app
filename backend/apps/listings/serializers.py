@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from rest_framework import serializers
 
 from apps.accounts.services import role_label
@@ -23,6 +25,17 @@ def media_url(request, item):
     return {**item, "url": u, "poster": p}
 
 
+def preview_url(request, url, size):
+    if not url:
+        return url
+    parsed = urlsplit(url)
+    if not parsed.path.startswith("/media/") or parsed.query or parsed.fragment:
+        return url
+    if request is None or parsed.netloc != urlsplit(abs_url(request, "/media/")).netloc:
+        return url
+    return f"{url}?preview={size}"
+
+
 def author_block(listing, request):
     pro = listing.author_pro
     org = listing.organization
@@ -35,7 +48,10 @@ def author_block(listing, request):
         name = listing.snapshot.get("contact_name") or listing.author.name or "Собственник"
         photo, subtitle, pro_id = None, "Собственник", None
     initials = "".join(p[0] for p in name.split()[:2]).upper() if name else "?"
+    names = listing.coauthors.filter(membership__status="ACTIVE", membership__account__is_active=True,
+                                     membership__account__is_blocked=False).values_list("membership__account__name", flat=True)
     return {"name": name, "photo": photo, "initials": initials, "type": listing.author_type,
+            "coauthors": [name for name in names if name],
             "type_label": {"OWNER": "Собственник", "REALTOR": "Риелтор", "AGENCY": "Агентство",
                            "DEVELOPER": "Застройщик"}.get(listing.author_type, ""),
             "subtitle": subtitle, "verified": listing.is_verified, "pro_id": pro_id,
@@ -66,7 +82,10 @@ class ListingCardSerializer(serializers.ModelSerializer):
 
     def get_photos(self, obj):
         req = _req(self.context)
-        return [media_url(req, m)["url"] for m in obj.public_media if m.get("kind") in ("photo", "plan")][:6]
+        return [
+            preview_url(req, media_url(req, m)["url"], "card") if m.get("kind") == "photo" else media_url(req, m)["url"]
+            for m in obj.public_media if m.get("kind") in ("photo", "plan")
+        ][:6]
 
     def get_address(self, obj):
         return obj.snapshot.get("address", "")
@@ -102,15 +121,20 @@ class ListingDetailSerializer(ListingCardSerializer):
     is_own = serializers.SerializerMethodField()
     has_report = serializers.SerializerMethodField()
     bargain = serializers.SerializerMethodField()
+    location_approximate = serializers.SerializerMethodField()
 
     class Meta(ListingCardSerializer.Meta):
         fields = ListingCardSerializer.Meta.fields + [
             "media", "description", "characteristics", "key_params", "author", "complex", "city_name", "channels",
-            "views_count", "updated_at", "is_own", "has_report", "bargain", "property_id"]
+            "views_count", "updated_at", "is_own", "has_report", "bargain", "property_id", "location_approximate"]
 
     def get_media(self, obj):
         req = _req(self.context)
-        return [media_url(req, m) for m in obj.public_media]
+        items = [media_url(req, item) for item in obj.public_media]
+        for item in items:
+            if item.get("kind") == "photo":
+                item["preview_url"] = preview_url(req, item["url"], "detail")
+        return items
 
     def get_description(self, obj):
         return obj.snapshot.get("description", "")
@@ -166,6 +190,11 @@ class ListingDetailSerializer(ListingCardSerializer):
 
     def get_complex(self, obj):
         return {"id": str(obj.complex.id), "name": obj.complex.name} if obj.complex else None
+
+    def get_location_approximate(self, obj):
+        if "location_approximate" in obj.snapshot:
+            return bool(obj.snapshot["location_approximate"])
+        return obj.property.hide_exact_address
 
     def get_city_name(self, obj):
         return obj.city.name(lang_of(_req(self.context))) if obj.city else None
@@ -235,7 +264,9 @@ class PropertySerializer(serializers.ModelSerializer):
                 "rejection_reason": tr(lst.rejection_reason.names) if lst.rejection_reason else None,
                 "views_count": lst.views_count, "favorites_count": lst.favorites_count,
                 "is_promoted": lst.is_promoted, "show_in_reels": lst.show_in_reels, "contact_mode": lst.contact_mode,
-                "raised_at": lst.raised_at, "promoted_until": lst.promoted_until}
+                "raised_at": lst.raised_at, "promoted_until": lst.promoted_until,
+                "closing_source": lst.closing_source if not isinstance(self, PublicPropertySerializer) else {},
+                "can_edit_coauthors": bool(_req(self.context) and _req(self.context).user.id == lst.author_id)}
 
     def get_category_name(self, obj):
         return tr(obj.category.names) if obj.category else None

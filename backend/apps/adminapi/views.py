@@ -1,6 +1,9 @@
 """API админ-панели (экраны A-00…A-16). Доступ только сотрудникам платформы, права — по staff_role."""
 from datetime import timedelta
 
+from django.conf import settings
+from django.db import transaction
+from django.core import signing
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from rest_framework import serializers, viewsets
@@ -42,26 +45,41 @@ def page(request, qs, fn):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def login(request):
+    if not settings.DEBUG and settings.SMS_PROVIDER == "fake" and not settings.ADMIN_TEST_OTP_CODE:
+        raise ApiError("sms_unavailable", "SMS-сервис пока недоступен", 503)
     phone = normalize_phone(request.data.get("phone", ""))
-    acc = Account.objects.filter(phone=phone, is_staff=True).first()
+    acc = Account.objects.filter(phone=phone, is_staff=True, is_active=True, deleted_at__isnull=True).first()
     if not acc or not acc.check_password(request.data.get("password", "")):
         audit("admin.login_failed", acc, None, comment=phone[-4:], request=request)
         raise ApiError("invalid_credentials", "Неверный телефон или пароль", 400)
     if acc.is_blocked:
         raise ApiError("account_blocked", "Аккаунт заблокирован", 403)
     request_otp(phone, client_ip(request), purpose="admin")
-    return Response({"otp_required": True, "phone": phone})
+    response = Response({"otp_required": True, "phone": phone, "test_otp": bool(settings.ADMIN_TEST_OTP_CODE)})
+    response.set_signed_cookie(
+        "admin_login", str(acc.pk), salt="admin-login", max_age=settings.OTP_TTL_SECONDS,
+        path="/admin-api/auth/verify/", secure=request.is_secure(), httponly=True, samesite="Strict",
+    )
+    return response
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def verify(request):
-    phone = check_otp(request.data.get("phone", ""), str(request.data.get("code", "")))
-    acc = Account.objects.filter(phone=phone, is_staff=True).first()
+    try:
+        account_id = request.get_signed_cookie("admin_login", salt="admin-login", max_age=settings.OTP_TTL_SECONDS)
+    except (KeyError, signing.BadSignature):
+        raise ApiError("login_required", "Сначала введите пароль сотрудника", 400)
+    phone = normalize_phone(request.data.get("phone", ""))
+    acc = Account.objects.filter(pk=account_id, phone=phone, is_staff=True, is_active=True,
+                                 is_blocked=False, deleted_at__isnull=True).first()
     if not acc:
         raise ApiError("staff_required", "Нет доступа", 403)
+    check_otp(phone, str(request.data.get("code", "")), purpose="admin")
     audit("admin.login", acc, acc, request=request)
-    return Response({**tokens_for(acc), "staff": staff_dict(acc)})
+    response = Response({**tokens_for(acc), "staff": staff_dict(acc)})
+    response.delete_cookie("admin_login", path="/admin-api/auth/verify/", samesite="Strict")
+    return response
 
 
 def staff_dict(a):
@@ -231,6 +249,8 @@ class RoleAppAction(StaffView):
 def listing_admin_dict(l, request):
     from apps.listings.serializers import media_url
 
+    from .catalog import AUTHOR, DEAL, attributes_ru
+
     p = l.property
     return {"id": l.id, "title": l.title, "description": l.description, "status": l.status, "version": l.version,
             "price": l.price, "currency": l.currency, "price_usd": l.price_usd, "price_m2_usd": l.price_m2_usd,
@@ -238,7 +258,9 @@ def listing_admin_dict(l, request):
             "address": l.snapshot.get("address"), "district": l.district.name_ru if l.district else None,
             "city": l.city.name_ru if l.city else None, "attributes": l.snapshot.get("attributes", {}),
             "media": [media_url(request, m) for m in l.public_media], "flags": l.moderation_flags,
-            "author": {"id": l.author_id, "name": l.author.name, "phone": l.author.phone, "type": l.author_type},
+            "attributes_list": attributes_ru(l), "category_name": tr(l.category.names) if l.category else "—",
+            "deal_type_name": DEAL.get(l.deal_type, l.deal_type),
+            "author": {"id": l.author_id, "name": l.author.name, "phone": l.author.phone, "type": AUTHOR.get(l.author_type, l.author_type)},
             "submitted_at": l.submitted_at, "published_at": l.published_at, "is_verified": l.is_verified,
             "rejection_comment": l.rejection_comment, "views": l.views_count,
             "author_listings": Listing.objects.filter(author=l.author).count(),
@@ -311,8 +333,9 @@ class ModerationReels(StaffView):
 class ModerationReelAction(StaffView):
     staff_perm = "moderation"
 
+    @transaction.atomic
     def post(self, request, pk, act):
-        r = Reel.objects.filter(pk=pk).first()
+        r = Reel.objects.select_for_update().filter(pk=pk).exclude(status="DELETED").first()
         if not r:
             raise ApiError("not_found", "Не найдено", 404)
         new = {"approve": "PUBLISHED", "reject": "REJECTED", "hide": "HIDDEN"}.get(act)
@@ -331,11 +354,14 @@ class ModerationReelAction(StaffView):
 def complaint_dict(c, request):
     target = None
     if c.listing_id:
-        target = {"type": "listing", "id": c.listing_id, "title": c.listing.title, "status": c.listing.status}
+        from .catalog import cover
+        target = {"type": "listing", "id": c.listing_id, "title": c.listing.title, "status": c.listing.status,
+                  "cover": cover(c.listing, request), "price": c.listing.price, "currency": c.listing.currency}
     elif c.reel_id:
-        target = {"type": "reel", "id": c.reel_id, "title": c.reel.caption, "status": c.reel.status}
+        target = {"type": "reel", "id": c.reel_id, "title": c.reel.caption or "Reels без подписи", "status": c.reel.status,
+                  "cover": abs_url(request, c.reel.media.poster.url) if c.reel.media.poster else None}
     elif c.pro_id:
-        target = {"type": "profile", "id": c.pro_id, "title": c.pro.full_name, "status": c.pro.status}
+        target = {"type": "profile", "id": c.pro_id, "title": c.pro.full_name, "status": c.pro.status, "account_id": c.pro.account_id}
     return {"id": c.id, "status": c.status, "reason": tr(c.reason.names) if c.reason else None, "comment": c.comment,
             "author": {"name": c.author.name, "phone": c.author.phone}, "target": target, "decision": c.decision,
             "handled_by": c.handled_by.name if c.handled_by else None, "created_at": c.created_at,
@@ -370,9 +396,8 @@ class ComplaintAction(StaffView):
                 c.listing.save(update_fields=["status"])
                 notify(c.listing.author, "listing_hidden", "Объявление скрыто по жалобе", decision,
                        f"/my-listings/{c.listing.property_id}")
-            if c.reel:
-                c.reel.status = "HIDDEN"
-                c.reel.save(update_fields=["status"])
+            if c.reel_id:
+                Reel.objects.filter(pk=c.reel_id).exclude(status="DELETED").update(status="HIDDEN")
         elif act == "dismiss":
             c.status = "DISMISSED"
         elif act == "restore":
@@ -380,9 +405,8 @@ class ComplaintAction(StaffView):
             if c.listing and c.listing.status == "PAUSED":
                 c.listing.status = "PUBLISHED"
                 c.listing.save(update_fields=["status"])
-            if c.reel and c.reel.status == "HIDDEN":
-                c.reel.status = "PUBLISHED"
-                c.reel.save(update_fields=["status"])
+            if c.reel_id:
+                Reel.objects.filter(pk=c.reel_id, status="HIDDEN").update(status="PUBLISHED")
         else:
             raise ApiError("not_found", "Неизвестное действие", 404)
         c.decision, c.handled_by, c.handled_at = decision, request.user, timezone.now()

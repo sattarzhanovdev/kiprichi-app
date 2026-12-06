@@ -42,6 +42,7 @@ def build_snapshot(prop: Property):
         "district_id": str(prop.district_id) if prop.district_id else None,
         "complex_id": str(prop.complex_id) if prop.complex_id else None,
         "address": _public_address(prop),
+        "location_approximate": prop.hide_exact_address,
         "lat": _round_coord(prop.lat, prop.hide_exact_address),
         "lng": _round_coord(prop.lng, prop.hide_exact_address),
         "price": str(prop.price) if prop.price is not None else None,

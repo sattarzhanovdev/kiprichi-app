@@ -5,12 +5,12 @@ from django.utils import timezone
 from apps.accounts.models import Consent, Workspace
 from apps.core.utils import ApiError, audit, notify
 
-from .models import Activity, Contact, Lead
+from .models import Activity, Contact, Lead, RealtorRequest
 
 SOURCE_TITLES = {
     "CATALOG_CALL": "Кирпичи: звонок", "CATALOG_WHATSAPP": "Кирпичи: WhatsApp", "CATALOG_TELEGRAM": "Кирпичи: Telegram",
-    "REELS": "Reels", "REALTOR_REQUEST": "Подбор риелтора", "MANUAL": "Вручную", "RECOMMENDATION": "Рекомендация",
-    "COMPLEX_FORM": "Форма ЖК",
+    "CATALOG_CHAT": "Кирпичи: чат", "REELS": "Reels", "REALTOR_REQUEST": "Подбор риелтора", "MANUAL": "Вручную", "RECOMMENDATION": "Рекомендация",
+    "COMPLEX_FORM": "Форма ЖК", "EXCHANGE": "Биржа контактов",
 }
 STAGE_ORDER = ["NEW", "FIRST_CONTACT", "VIEWING", "NEGOTIATION", "WON"]
 
@@ -34,7 +34,7 @@ def create_lead(workspace, contact, source, listing=None, property=None, respons
     # дубль: открытый лид того же контакта по тому же объекту
     dup = Lead.objects.filter(workspace=workspace, contact=contact, listing=listing, property=property,
                               stage__in=["NEW", "FIRST_CONTACT", "VIEWING", "NEGOTIATION"]).first()
-    if dup:
+    if dup and source != "REALTOR_REQUEST":
         Activity.objects.create(lead=dup, kind="note", actor=actor,
                                 payload={"text": f"Повторное обращение ({SOURCE_TITLES.get(source, source)})"})
         return dup, False
@@ -49,22 +49,24 @@ def create_lead(workspace, contact, source, listing=None, property=None, respons
     num = str(lead.id)[:6]
     for r in recipients:
         # push без персональных данных клиента (правило 11.12)
-        notify(r, "lead_new", "Новый лид", f"Новое обращение по объекту №{num}", f"/b2b/lead/{lead.id}", "b2b")
+        body = "Клиент выбрал вас в подборе риелтора. Ответьте ему в чате приложения." if source == "REALTOR_REQUEST" \
+            else f"Новое обращение по объекту №{num}"
+        notify(r, "lead_new", "Новый лид", body, f"/b2b/lead/{lead.id}", "b2b")
     return lead, True
 
 
 def lead_from_contact_event(listing, account, kind):
     """C-12: клиент дал согласие на передачу контакта → лид у автора."""
     source = {"call_click": "CATALOG_CALL", "reveal_phone": "CATALOG_CALL", "whatsapp_click": "CATALOG_WHATSAPP",
-              "telegram_click": "CATALOG_TELEGRAM", "reels_click": "REELS"}.get(kind, "CATALOG_CALL")
-    consent = Consent.objects.create(account=account, type="contact_transfer", source="C-12",
+              "telegram_click": "CATALOG_TELEGRAM", "reels_click": "REELS", "chat_message": "CATALOG_CHAT"}.get(kind, "CATALOG_CALL")
+    consent = Consent.objects.create(account=account, type="contact_transfer", source="chat" if kind == "chat_message" else "C-12",
                                      payload={"listing_id": str(listing.id)})
     ws = listing.property.workspace
     contact, _ = find_or_create_contact(ws, account.name, account.phone, account=account, source=source,
                                         consent=consent, responsible=listing.property.responsible or listing.author)
     from apps.listings.services import _num  # noqa
 
-    lead, _ = create_lead(ws, contact, source, listing=listing, responsible=listing.property.responsible or listing.author,
+    lead, _ = create_lead(ws, contact, source, listing=listing, property=listing.property, responsible=listing.property.responsible or listing.author,
                           consent=consent, summary=f"{listing.title} · {int(listing.price):,} {listing.currency}".replace(",", " "))
     return lead
 
@@ -110,9 +112,16 @@ def match_pros(req):
 @transaction.atomic
 def choose_pro(req, pro, actor):
     """Клиент выбрал риелтора → лид «Подбор риелтора». Смена риелтора отзывает прежнее согласие."""
-    if req.status == "CANCELLED":
+    from apps.listings.models import Conversation
+
+    req = RealtorRequest.objects.select_for_update().get(pk=req.pk)
+    if pro.account_id == req.client_id or not pro.account.is_active or pro.account.is_blocked:
+        raise ApiError("recipient_unavailable", "Специалист недоступен", 422)
+    if req.status in ("CANCELLED", "CLOSED"):
         raise ApiError("invalid_state", "Запрос отменён", 422)
-    if req.lead_id and req.chosen_pro_id != pro.id:
+    if req.status == "CHOSEN" and req.chosen_pro_id == pro.id and req.lead_id:
+        return req
+    if req.lead_id:
         _revoke(req)
     consent = Consent.objects.create(account=req.client, type="contact_transfer", source="C-42",
                                      payload={"pro_id": str(pro.id), "request_id": str(req.id)})
@@ -131,6 +140,11 @@ def choose_pro(req, pro, actor):
                           summary=summary)
     req.chosen_pro, req.lead, req.consent, req.status = pro, lead, consent, "CHOSEN"
     req.save()
+    Conversation.objects.update_or_create(
+        realtor_request=req, buyer=req.client, seller=pro.account,
+        defaults={"lead": lead, "origin": "REALTOR_REQUEST"},
+        create_defaults={"lead": lead, "origin": "REALTOR_REQUEST", "last_message_at": timezone.now()},
+    )
     return req
 
 
@@ -145,7 +159,9 @@ def _revoke(req):
             Activity.objects.create(lead=lead, kind="stage_change", payload={"to": "LOST", "auto": True})
 
 
+@transaction.atomic
 def cancel_request(req):
+    req = RealtorRequest.objects.select_for_update().get(pk=req.pk)
     _revoke(req)
     req.status = "CANCELLED"
     req.save(update_fields=["status"])

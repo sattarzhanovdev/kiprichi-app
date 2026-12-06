@@ -72,9 +72,9 @@ def catalog_count(request):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def catalog_map(request):
-    qs = services.search_filter(services.visible_listings(), request.query_params).filter(lat__isnull=False)[:500]
+    qs = services.search_filter(services.visible_listings(), request.query_params).filter(lat__isnull=False, lng__isnull=False)[:500]
     return Response([{"id": l.id, "lat": l.lat, "lng": l.lng, "price": l.price, "currency": l.currency,
-                      "price_usd": l.price_usd} for l in qs])
+                      "price_usd": l.price_usd, "title": l.title} for l in qs])
 
 
 class CatalogDetail(APIView):
@@ -82,7 +82,7 @@ class CatalogDetail(APIView):
 
     def get(self, request, pk):
         listing = Listing.objects.select_related("city", "district", "category", "author_pro", "organization",
-                                                 "author", "complex").filter(pk=pk).first()
+                                                 "author", "complex", "property").filter(pk=pk).first()
         if not listing:
             raise ApiError("not_found", "Объявление не найдено", 404)
         own = request.user.is_authenticated and listing.author_id == request.user.id
@@ -574,10 +574,15 @@ class PropertyDetail(APIView):
 
     def delete(self, request, pk):
         prop = self.obj(request, pk)
-        prop.deleted_at = timezone.now()
-        prop.save(update_fields=["deleted_at"])
-        Listing.objects.filter(property=prop).update(status="ARCHIVED")
-        audit("property.delete", prop, request.user)
+        if request.headers.get("X-Workspace-Id"):
+            permission = require_org_perm(request, "edit_properties")
+            if permission == "own" and request.user.id not in (prop.created_by_id, prop.responsible_id):
+                raise ApiError("not_owner", "Можно удалять только свои объекты", 403)
+        with transaction.atomic():
+            prop.deleted_at = timezone.now()
+            prop.save(update_fields=["deleted_at"])
+            Listing.objects.filter(property=prop).update(status="ARCHIVED")
+            audit("property.delete", prop, request.user)
         return Response(status=204)
 
 
@@ -616,13 +621,49 @@ class ListingAction(APIView):
     def get_permissions(self):
         return [B2BAccess()] if self.request.headers.get("X-Workspace-Id") else [IsAuthenticatedActive()]
 
+    @transaction.atomic
     def post(self, request, pk, action):
         if action not in services.TRANSITIONS:
             raise ApiError("not_found", "Неизвестное действие", 404)
-        listing = Listing.objects.filter(pk=pk).select_related("property").first()
+        listing = Listing.objects.select_for_update().filter(pk=pk).select_related("property").first()
         b2b = bool(request.headers.get("X-Workspace-Id"))
         if not listing or not property_queryset(request, b2b).filter(pk=listing.property_id).exists():
             raise ApiError("not_owner", "Нет доступа", 403)
+        if action == "mark-sold":
+            from apps.crm.models import Lead
+            from apps.crm.services import SOURCE_TITLES
+
+            lead_id = request.data.get("lead_id")
+            conversation_id = request.data.get("conversation_id")
+            source = request.data.get("source", "")
+            source_code = "EXTERNAL" if source == "Вне платформы" else "UNKNOWN"
+            if lead_id:
+                lead_id = serializers.UUIDField().run_validation(lead_id)
+                lead = Lead.objects.filter(pk=lead_id, property_id=listing.property_id, stage="WON",
+                                           workspace_id=listing.property.workspace_id).first()
+                if not lead:
+                    raise ApiError("invalid_lead", "Выберите выигранный лид по этому объекту", 400)
+                source_code = lead.source
+                source = SOURCE_TITLES.get(source_code, source_code)
+            elif conversation_id:
+                from .models import Conversation
+
+                conversation_id = serializers.UUIDField().run_validation(conversation_id)
+                conversation = Conversation.objects.filter(
+                    pk=conversation_id, listing=listing, seller=request.user, last_message_at__isnull=False,
+                ).first()
+                if not conversation:
+                    raise ApiError("invalid_conversation", "Выберите переписку по этому объявлению", 400)
+                source_code = "REELS" if conversation.origin == "REELS" else "CATALOG_CHAT"
+                source = SOURCE_TITLES[source_code]
+            elif source not in ("", "Вне платформы", "Неизвестно"):
+                raise ApiError("invalid_source", "Выберите источник сделки", 400)
+            listing.closing_source = {
+                "code": source_code, "label": source or "Неизвестно",
+                "lead_id": str(lead_id) if lead_id else None,
+                "conversation_id": str(conversation_id) if conversation_id and not lead_id else None,
+            }
+            listing.save(update_fields=["closing_source"])
         services.transition(listing, action, request.user)
         if action == "resume":
             listing.moderation_flags = services.auto_flags(listing)
@@ -819,7 +860,7 @@ class MyReels(APIView):
     permission_classes = [IsAuthenticatedActive]
 
     def get(self, request):
-        qs = Reel.objects.filter(author=request.user).select_related("media", "listing", "author_pro")
+        qs = Reel.objects.filter(author=request.user).exclude(status="DELETED").select_related("media", "listing", "author_pro")
         return Response(ReelSerializer(qs, many=True, context={"request": request}).data)
 
     def post(self, request):
@@ -834,6 +875,36 @@ class MyReels(APIView):
                                 city=listing.city if listing else request.user.city,
                                 is_new_building=bool(listing and listing.complex_id))
         return Response(ReelSerializer(r, context={"request": request}).data, status=201)
+
+
+class MyReelDetail(APIView):
+    permission_classes = [IsAuthenticatedActive]
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        r = Reel.objects.select_for_update().filter(pk=pk, author=request.user).exclude(status="DELETED").first()
+        if not r:
+            raise ApiError("not_found", "Рилс не найден", 404)
+        class ReelEdit(serializers.Serializer):
+            caption = serializers.CharField(max_length=300, allow_blank=True, required=False)
+        payload = ReelEdit(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        caption = data.get("caption", r.caption)
+        if caption != r.caption:
+            r.caption = caption
+            r.status = "PENDING"
+            r.rejection_comment = ""
+            r.save(update_fields=["caption", "status", "rejection_comment", "updated_at"])
+        return Response(ReelSerializer(r, context={"request": request}).data)
+
+    def delete(self, request, pk):
+        updated = Reel.objects.filter(pk=pk, author=request.user).exclude(status="DELETED").update(
+            status="DELETED", updated_at=timezone.now(),
+        )
+        if not updated:
+            raise ApiError("not_found", "Рилс не найден", 404)
+        return Response(status=204)
 
 
 # ===================== Покупки, аналитика и PDF =====================

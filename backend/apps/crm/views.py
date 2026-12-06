@@ -1,6 +1,7 @@
+import io
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import serializers
@@ -13,7 +14,7 @@ from apps.accounts.services import role_label
 from apps.core.pagination import CursorPagination
 from apps.core.permissions import B2BAccess, IsAuthenticatedActive, org_perm, require_org_perm
 from apps.core.utils import ApiError, abs_url, audit, idempotent
-from apps.listings.models import Listing, Property
+from apps.listings.models import Complex, Layout, Listing, Property
 from apps.listings.serializers import ListingCardSerializer
 
 from . import services
@@ -32,11 +33,14 @@ def _scoped(request, qs, perm="view_clients"):
 class ContactSerializer(serializers.ModelSerializer):
     leads_count = serializers.IntegerField(source="leads.count", read_only=True)
     responsible_name = serializers.CharField(source="responsible.name", read_only=True, default=None)
+    origin_name = serializers.CharField(source="origin_workspace.name", read_only=True, default=None)
 
     class Meta:
         model = Contact
         fields = ["id", "name", "phone", "messenger_pref", "request", "responsible", "responsible_name", "tags",
-                  "legal_basis", "source", "notes", "leads_count", "created_at", "updated_at"]
+                  "legal_basis", "source", "notes", "leads_count", "transfer_consent_at", "origin_name",
+                  "created_at", "updated_at"]
+        read_only_fields = ["transfer_consent_at"]
 
 
 class ActivitySerializer(serializers.ModelSerializer):
@@ -131,6 +135,12 @@ class ContactDetail(APIView):
         c = self.obj(request, pk)
         data = ContactSerializer(c).data
         data["leads"] = LeadSerializer(c.leads.all(), many=True).data
+        from apps.listings.models import Conversation
+
+        data["conversation_id"] = Conversation.objects.filter(
+            lead__contact=c, seller=request.user, realtor_request__status="CHOSEN",
+            realtor_request__lead__contact=c, realtor_request__chosen_pro__account=request.user,
+        ).values_list("id", flat=True).first()
         data["activities"] = ActivitySerializer(Activity.objects.filter(Q(contact=c) | Q(lead__contact=c))
                                                 .order_by("-created_at")[:50], many=True).data
         data["tasks"] = TaskSerializer(c.tasks.all(), many=True).data
@@ -164,8 +174,21 @@ def contact_match(request, pk):
         qs = qs.filter(deal_type=r["deal"])
     if r.get("budget_max"):
         qs = qs.filter(price_usd__lte=r["budget_max"])
-    if r.get("rooms"):
+    if r.get("rooms") == "4+":
+        qs = qs.filter(rooms__gte=4)
+    elif r.get("rooms"):
         qs = qs.filter(rooms=r["rooms"])
+    category = r.get("category")
+    if isinstance(category, str) and category:
+        qs = qs.filter(category__code=category)
+    area = str(r.get("area_min", ""))
+    if area.isascii() and area.isdecimal() and len(area) <= 7:
+        qs = qs.filter(area__gte=int(area))
+    authors = r.get("author_type")
+    if isinstance(authors, list):
+        selected = [kind for kind in ("OWNER", "REALTOR", "AGENCY", "DEVELOPER") if kind in authors]
+        if selected:
+            qs = qs.filter(author_type__in=selected)
     if r.get("districts"):
         qs = qs.filter(district_id__in=r["districts"])
     return Response(ListingCardSerializer(qs[:20], many=True, context={"request": request}).data)
@@ -343,65 +366,237 @@ def portfolio(request):
     if org_perm(request.membership, "view_all_properties") == "own":
         listings = listings.filter(Q(author=request.user) | Q(property__responsible=request.user))
     data = stats_for(listings, days)
-    leads = Lead.objects.filter(workspace=request.workspace, created_at__gte=timezone.now() - timedelta(days=days))
-    prev = Lead.objects.filter(workspace=request.workspace, created_at__gte=timezone.now() - timedelta(days=days * 2),
-                               created_at__lt=timezone.now() - timedelta(days=days))
-    data["current"]["leads"] = leads.count()
-    data["previous"]["leads"] = prev.count()
-    data["new_leads_open"] = Lead.objects.filter(workspace=request.workspace, stage="NEW").count()
+    lead_scope = org_perm(request.membership, "view_clients")
+    leads = Lead.objects.filter(workspace=request.workspace) if lead_scope else Lead.objects.none()
+    if lead_scope == "own":
+        leads = leads.filter(responsible=request.user)
+    now = timezone.now()
+    current = now - timedelta(days=days)
+    previous = now - timedelta(days=days * 2)
+    data["current"]["leads"] = leads.filter(created_at__gte=current).count()
+    data["previous"]["leads"] = leads.filter(created_at__gte=previous, created_at__lt=current).count()
+    data["new_leads_open"] = leads.filter(stage="NEW").count()
     sub = active_subscription(request.workspace)
     data["subscription"] = {"plan": sub.plan.code, "plan_name": sub.plan.names.get("ru"), "ends_at": sub.ends_at,
                             "auto_renew": sub.auto_renew} if sub else None
     data["quota"] = quota(request.user, request.workspace)
     ws = request.workspace
+    org_type = ws.organization.type if ws.organization_id else None
     data["workspace"] = {"id": str(ws.id), "kind": ws.kind, "name": ws.organization.name if ws.organization else ws.name,
-                         "role": request.membership.org_role if request.membership else "REALTOR"}
+                         "role": request.membership.org_role if request.membership else "REALTOR", "org_type": org_type}
     data["top_listings"] = [{"id": str(l.id), "title": l.title, "views": l.views_count, "favorites": l.favorites_count,
                              "status": l.status} for l in listings.order_by("-views_count")[:5]]
+    if org_type:
+        overview = {
+            "stages": dict(leads.order_by().values_list("stage").annotate(total=Count("id"))),
+            "can_view_leads": bool(lead_scope),
+        }
+        if org_type == "AGENCY" and request.membership.org_role in ("OWNER", "MANAGER"):
+            team = ws.organization.memberships.filter(status="ACTIVE").select_related("account")
+            overview["team_count"] = team.count()
+            overview["team"] = [{"id": str(member.id), "name": member.account.name, "role": member.org_role}
+                                for member in team[:6]]
+        if org_type == "COMPANY":
+            overview["published"] = listings.filter(status="PUBLISHED").count()
+            overview["pending"] = listings.filter(status="PENDING").count()
+        if org_type == "DEVELOPER":
+            projects = _developer_projects(ws)
+            overview["project_count"] = projects.count()
+            overview["layouts"] = Layout.objects.filter(complex__organization=ws.organization).count()
+            overview["units_free"] = Layout.objects.filter(complex__organization=ws.organization).aggregate(
+                total=Sum("units_free", default=0),
+            )["total"]
+            overview["project_requests"] = leads.filter(source="COMPLEX_FORM").count()
+            overview["projects"] = [_project_data(project, request) for project in projects[:4]]
+        data["overview"] = overview
     return Response(data)
+
+
+def _developer_projects(workspace):
+    return Complex.objects.filter(organization_id=workspace.organization_id).select_related("city").annotate(
+        buildings_count=Count("buildings", distinct=True), layouts_count=Count("layouts", distinct=True),
+    ).order_by("name", "id")
+
+
+def _project_data(project, request):
+    return {
+        "id": str(project.id), "name": project.name, "city": project.city.name_ru, "address": project.address,
+        "cover": abs_url(request, project.cover.url) if project.cover else None,
+        "deadline": project.deadline, "status": project.status,
+        "buildings": project.buildings_count, "layouts": project.layouts_count,
+    }
+
+
+@api_view(["GET"])
+@permission_classes([B2BAccess])
+def development_projects(request):
+    workspace = request.workspace
+    if not workspace.organization_id or workspace.organization.type != "DEVELOPER":
+        raise ApiError("permission_denied", "Раздел доступен в кабинете застройщика", 403)
+    paginator = CursorPagination()
+    projects = paginator.paginate_queryset(_developer_projects(workspace), request)
+    return paginator.get_paginated_response([_project_data(project, request) for project in projects])
 
 
 @api_view(["POST"])
 @permission_classes([B2BAccess])
 def presentation_pdf(request):
-    """R-11: PDF-презентация объекта без внутренних полей."""
-    from apps.listings.views import render_pdf
+    """R-11: PDF-презентация объекта без внутренних полей.
+
+    `preview: true` — вернуть JSON с картинками страниц и самим PDF (base64), чтобы приложение
+    показало предпросмотр и отправило ровно этот файл. Без флага — сразу PDF-файл.
+    """
+    import base64
+
+    from .presentation import render_pdf_bytes, render_preview
 
     prop = Property.objects.filter(workspace=request.workspace, pk=request.data.get("property_id")).first()
     if not prop:
         raise ApiError("not_found", "Объект не найден", 404)
-    fields = request.data.get("fields") or ["price", "address", "params", "description", "contacts"]
-    a = prop.attributes or {}
-    lines = []
-    if "price" in fields:
-        lines.append(("Цена", f"{int(prop.price or 0):,} {prop.currency}".replace(",", " ")))
-    if "address" in fields:
-        lines.append(("Адрес", prop.address if not prop.hide_exact_address else prop.address.rsplit(",", 1)[0]))
-    if "params" in fields:
-        for k, label in [("rooms", "Комнат"), ("area_total", "Площадь, м²"), ("floor", "Этаж"),
-                         ("floors_total", "Этажность"), ("year_built", "Год постройки")]:
-            if a.get(k):
-                lines.append((label, a[k]))
-    if "description" in fields and prop.description:
-        text = prop.description
-        while text:
-            lines.append(("Описание" if not any(l[0] == "Описание" for l in lines) else "", text[:70]))
-            text = text[70:]
-            if len(lines) > 30:
-                break
-    if "contacts" in fields:
-        pro = request.user.role_profiles.filter(status="APPROVED").first()
-        lines.append(("Контакт", f"{pro.full_name if pro else request.user.name} · {pro.public_phone if pro else request.user.phone}"))
-    photo_ids = request.data.get("photos")
-    photos = prop.media.filter(kind="photo", status="READY")
-    if photo_ids:
-        photos = photos.filter(id__in=photo_ids)
-    images = [m.file.path for m in photos[:2] if m.file]
+    deck = _presentation_deck(request, prop)
+    pdf = render_pdf_bytes(deck)
+    from apps.rewards.services import track
+
+    if request.data.get("preview"):
+        return Response({"pages": render_preview(deck, scale=1.6), "pdf": base64.b64encode(pdf).decode(),
+                         "filename": _presentation_filename(prop)})
+    track(request.user, "pdf_created")
+    return FileResponse(io.BytesIO(pdf), filename=_presentation_filename(prop), content_type="application/pdf")
+
+
+@api_view(["POST"])
+@permission_classes([B2BAccess])
+def presentation_sent(request):
+    """Отметка «презентация отправлена» — для заданий и аналитики (сам файл уже у клиента)."""
     from apps.rewards.services import track
 
     track(request.user, "pdf_created")
-    return FileResponse(render_pdf(prop.title or str(prop), lines, images), filename="kirpichi-presentation.pdf",
-                        content_type="application/pdf")
+    return Response({"ok": True})
+
+
+def _presentation_filename(prop):
+    import re
+
+    base = re.sub(r"[^\w\- ]+", "", (prop.title or prop.address or "obekt"))[:40].strip().replace(" ", "-")
+    return f"kirpichi-{base or 'obekt'}.pdf"
+
+
+def _fmt_num(v):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    return f"{f:,.0f}".replace(",", " ") if f == int(f) else f"{f:,.1f}".replace(",", " ").replace(".", ",")
+
+
+def _fmt_phone(p):
+    d = "".join(ch for ch in (p or "") if ch.isdigit())
+    if len(d) == 12 and d.startswith("996"):
+        return f"+996 {d[3:6]} {d[6:9]} {d[9:]}"
+    return p or ""
+
+
+def _presentation_deck(request, prop):
+    from apps.core.models import AttributeDefinition
+
+    from .presentation import Contact as DeckContact, Deck
+
+    fields = request.data.get("fields") or ["price", "address", "params", "description", "contacts"]
+    a = prop.attributes or {}
+    defs = list(AttributeDefinition.objects.filter(category=prop.category, public=True).prefetch_related("options")) \
+        if prop.category else []
+
+    def fmt(d, v):
+        if v in (None, "", [], False) and d.type != "bool":
+            return None
+        if d.type == "bool":
+            return "Есть" if v else None
+        opts = {o.code: o.names.get("ru") or o.code for o in d.options.all()}
+        if d.type == "enum":
+            return opts.get(v, v)
+        if d.type == "multienum":
+            return ", ".join(opts.get(x, x) for x in (v or [])) or None
+        if d.code == "floor" and a.get("floors_total"):
+            return f"{_fmt_num(v)} из {_fmt_num(a['floors_total'])}"
+        text = _fmt_num(v) if d.type in ("int", "decimal") and d.code != "year_built" else str(v)
+        return f"{text} {d.unit}".strip()
+
+    facts, specs = [], []
+    if "params" in fields:
+        for d in defs:
+            v = fmt(d, a.get(d.code))
+            if v is None:
+                continue
+            label = d.names.get("ru") or d.code
+            if d.key and len(facts) < 4 and d.type != "bool":
+                facts.append((label, v))
+            elif not (d.code == "floors_total" and a.get("floor")):
+                specs.append((label, v))
+        # верхний ряд — до 4 карточек: добираем из остальных коротких параметров
+        for item in list(specs):
+            if len(facts) >= 4:
+                break
+            if len(str(item[1])) <= 14 and item[1] != "Есть":
+                facts.append(item)
+                specs.remove(item)
+
+    cur = {"USD": "$", "KGS": "сом"}.get(prop.currency, prop.currency)
+    price = note = ""
+    if "price" in fields and prop.price:
+        price = f"{_fmt_num(prop.price)} {cur}" + (" / мес" if prop.deal_type == "RENT" else "")
+        area = a.get("area_total")
+        if area and prop.deal_type != "RENT":
+            try:
+                note = f"{_fmt_num(round(float(prop.price) / float(area)))} {cur} за м²"
+            except (TypeError, ValueError, ZeroDivisionError):
+                pass
+
+    address = ""
+    if "address" in fields:
+        addr = prop.address.rsplit(",", 1)[0] if prop.hide_exact_address and "," in prop.address else prop.address
+        parts = [f"{prop.district.name_ru} р-н" if prop.district else None, addr]
+        address = ", ".join(x for x in parts if x)
+
+    contact = None
+    if "contacts" in fields:
+        pro = request.user.role_profiles.filter(status="APPROVED").select_related("organization").first()
+        name = (pro.full_name if pro else "") or getattr(request.user, "name", "") or "Специалист"
+        caption = (pro.organization.name if pro and pro.organization else "") or (role_label(pro) if pro else "")
+        phone = _fmt_phone((pro.public_phone if pro else "") or getattr(request.user, "phone", ""))
+        extra = " · ".join(x for x in [("WhatsApp" if pro and pro.whatsapp else ""),
+                                       (f"Telegram {pro.telegram}" if pro and pro.telegram else "")] if x)
+        photo = pro.photo.path if pro and pro.photo else None
+        contact = DeckContact(name=name, caption=caption, phone=phone, extra=extra, photo=photo)
+
+    photo_ids = request.data.get("photos")
+    photos = prop.media.filter(kind="photo", status="READY").order_by("-is_cover", "sort", "created_at")
+    paths = []
+    if photo_ids:
+        by_id = {str(m.id): m for m in photos.filter(id__in=photo_ids)}
+        ordered = [by_id[str(i)] for i in photo_ids if str(i) in by_id]
+    else:
+        ordered = list(photos)
+    for m in ordered[:7]:
+        if m.file:
+            try:
+                paths.append(m.file.path)
+            except (NotImplementedError, ValueError):
+                pass
+
+    deal = {"SALE": "Продажа", "RENT": "Аренда"}.get(prop.deal_type, "")
+    cat = prop.category.names.get("ru") if prop.category else ""
+    rooms, area = a.get("rooms"), a.get("area_total")
+    noun = {"apartment": "квартира", "new_building": "квартира в новостройке", "house": "дом", "room": "комната",
+            "commercial": "коммерческое помещение", "land": "участок"}.get(prop.category.code if prop.category else "", "объект")
+    auto = " ".join(x for x in [f"{rooms}-комн." if rooms and noun.startswith("квартира") else "", noun] if x)
+    auto = auto[0].upper() + auto[1:] + (f", {_fmt_num(area)} м²" if area else "")
+    title = prop.title or auto
+    return Deck(
+        title=title, kicker=" · ".join(x for x in [deal, cat] if x), price=price, price_note=note,
+        bargain=bool(prop.bargain and price), address=address, facts=facts, specs=specs,
+        description=(prop.description or "").strip() if "description" in fields else "",
+        photos=paths, contact=contact, date=timezone.localdate().strftime("%d.%m.%Y"),
+    )
 
 
 # ===================== Подбор риелтора (C-40…C-43) =====================
@@ -419,7 +614,9 @@ class RealtorRequestSerializer(serializers.ModelSerializer):
             return None
         return {"id": str(p.id), "name": p.full_name, "type_label": role_label(p), "phone": p.public_phone,
                 "whatsapp": p.whatsapp, "telegram": p.telegram,
-                "lead_stage": obj.lead.stage if obj.lead else None}
+                "lead_stage": obj.lead.stage if obj.lead else None,
+                "conversation_id": obj.conversations.filter(seller_id=p.account_id).values_list("id", flat=True).first()
+                if obj.status == "CHOSEN" else None}
 
 
 def pro_card(p, request):
@@ -473,7 +670,7 @@ def realtor_request_choose(request, pk):
     pro = RoleProfile.objects.filter(pk=request.data.get("pro_id"), status="APPROVED").first()
     if not req or not pro:
         raise ApiError("not_found", "Не найдено", 404)
-    services.choose_pro(req, pro, request.user)
+    req = services.choose_pro(req, pro, request.user)
     return Response(RealtorRequestSerializer(req).data)
 
 
@@ -483,7 +680,7 @@ def realtor_request_cancel(request, pk):
     req = RealtorRequest.objects.filter(client=request.user, pk=pk).first()
     if not req:
         raise ApiError("not_found", "Запрос не найден", 404)
-    services.cancel_request(req)
+    req = services.cancel_request(req)
     return Response(RealtorRequestSerializer(req).data)
 
 

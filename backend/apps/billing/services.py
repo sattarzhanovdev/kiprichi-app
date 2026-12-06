@@ -69,7 +69,7 @@ def expire_subscription(sub):
 
 
 def create_order(account, workspace, product_code=None, plan_code=None, period=1, target_id=None,
-                 idempotency_key=None, return_url=""):
+                 idempotency_key=None, return_url="", amount=None):
     if not idempotency_key:
         raise ApiError("idempotency_key_required", "Нужен Idempotency-Key", 400)
     existing = Order.objects.filter(idempotency_key=f"{account.id}:{idempotency_key}").first()
@@ -90,7 +90,14 @@ def create_order(account, workspace, product_code=None, plan_code=None, period=1
         product = Product.objects.filter(code=product_code, is_active=True).first()
         if not product:
             raise ApiError("not_found", "Услуга не найдена", 404)
-        amount, title = product.price, tr(product.names)
+        if product.code == "wallet_topup":
+            if workspace is None:
+                raise ApiError("role_required", "Баланс доступен в профессиональном кабинете", 403)
+            if amount is None or not (Decimal("100") <= Decimal(amount) <= Decimal("500000")):
+                raise ApiError("validation_error", "Сумма пополнения — от 100 до 500 000 сом", 400)
+            amount, title = Decimal(amount).quantize(Decimal("0.01")), "Пополнение баланса"
+        else:
+            amount, title = product.price, tr(product.names)
         if product.code == "analytics_report":
             if not target_id:
                 raise ApiError("target_required", "Не указан объект", 400)
@@ -165,6 +172,12 @@ def grant(order: Order):
         return
     code = order.product.code
     params = order.product.params or {}
+    if code == "wallet_topup":
+        from apps.exchange.services import credit_topup
+
+        credit_topup(order)
+        audit("order.paid", order, None, None, {"status": "PAID"})
+        return
     if code == "analytics_report":
         Entitlement.objects.create(account=order.account, kind="REPORT", target_id=order.target_id,
                                    valid_until=now + timedelta(days=params.get("days", 30)), source_order=order)

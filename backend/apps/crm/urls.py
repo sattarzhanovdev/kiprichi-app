@@ -13,6 +13,8 @@ urlpatterns = [
     path("crm/tasks/", views.TasksView.as_view()),
     path("crm/tasks/<uuid:pk>/", views.TaskDetail.as_view()),
     path("crm/pdf/", views.presentation_pdf),
+    path("crm/pdf/sent/", views.presentation_sent),
+    path("crm/development-projects/", views.development_projects),
     path("crm/team/", views.team_members),
     path("crm/profile/", views.my_pro_profile),
     path("analytics/portfolio/", views.portfolio),

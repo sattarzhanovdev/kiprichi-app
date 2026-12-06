@@ -3,9 +3,13 @@ import logging
 import re
 import secrets
 from datetime import timedelta
+from xml.etree import ElementTree as ET
+
+import requests
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from apps.core.utils import ApiError, mask_phone
@@ -38,7 +42,108 @@ class SmsProvider:
         if settings.SMS_PROVIDER == "fake":
             log.info("[sms:fake] %s → %s", mask_phone(phone), text)
             return True
-        raise NotImplementedError("Подключите реального SMS-провайдера")  # pragma: no cover
+        if settings.SMS_PROVIDER == "chatflow":
+            return SmsProvider.send_chatflow(phone, text)
+        if settings.SMS_PROVIDER not in ("nikita", "nikita_otp") or not all((
+            settings.SMS_NIKITA_LOGIN, settings.SMS_NIKITA_PASSWORD, settings.SMS_NIKITA_SENDER,
+        )):
+            raise ApiError("sms_unavailable", "SMS-сервис пока недоступен", 503)
+
+        message_id = secrets.token_hex(6)
+        message = ET.Element("message")
+        for name, value in (
+            ("login", settings.SMS_NIKITA_LOGIN), ("pwd", settings.SMS_NIKITA_PASSWORD),
+            ("id", message_id), ("sender", settings.SMS_NIKITA_SENDER), ("text", text),
+        ):
+            ET.SubElement(message, name).text = value
+        ET.SubElement(ET.SubElement(message, "phones"), "phone").text = phone.lstrip("+")
+        try:
+            response = requests.post(
+                "https://smspro.nikita.kg/api/message",
+                data=ET.tostring(message, encoding="utf-8", xml_declaration=True),
+                headers={"Content-Type": "application/xml; charset=utf-8"},
+                timeout=(3, 8), allow_redirects=False,
+            )
+            response.raise_for_status()
+            result = ET.fromstring(response.content)
+            if result.tag.rsplit("}", 1)[-1] == "response" and result.findtext("{*}id") == message_id \
+                    and result.findtext("{*}status") == "0" and result.findtext("{*}phones") == "1":
+                return True
+        except (requests.RequestException, ET.ParseError):
+            pass
+        log.warning("Nikita SMS request was not accepted, id=%s", message_id)
+        raise ApiError("sms_unavailable", "Не удалось отправить SMS. Попробуйте позже", 503)
+
+
+    @staticmethod
+    def send_chatflow(phone, text):
+        if not settings.CHATFLOW_API_TOKEN or not settings.CHATFLOW_INSTANCE_ID:
+            raise ApiError("sms_unavailable", "Отправка кодов пока недоступна", 503)
+        try:
+            response = requests.get(
+                "https://app.chatflow.kz/api/v1/send-text",
+                params={"token": settings.CHATFLOW_API_TOKEN, "instance_id": settings.CHATFLOW_INSTANCE_ID,
+                        "msg": text, "jid": f"{phone.lstrip('+')}@c.us"},
+                timeout=(3, 8), allow_redirects=False,
+            )
+            if response.ok and response.json().get("success") is True:
+                return True
+        except (requests.RequestException, ValueError, AttributeError):
+            pass
+        log.warning("Chatflow did not accept the verification message")
+        raise ApiError("sms_unavailable", "Не удалось отправить код в WhatsApp. Попробуйте позже", 503)
+
+    @staticmethod
+    def _nikita_otp_post(endpoint, payload, error_message):
+        if not settings.SMS_NIKITA_OTP_API_KEY:
+            raise ApiError("sms_unavailable", "SMS-сервис пока недоступен", 503)
+        try:
+            response = requests.post(
+                f"https://smspro.nikita.kg/api/otp/{endpoint}",
+                json=payload,
+                headers={"X-API-KEY": settings.SMS_NIKITA_OTP_API_KEY},
+                timeout=(3, 8),
+                allow_redirects=False,
+            )
+            response.raise_for_status()
+            return response.json()
+        except (requests.RequestException, ValueError):
+            log.warning("Nikita OTP request failed on %s", endpoint)
+            raise ApiError("sms_unavailable", error_message, 503)
+
+    @staticmethod
+    def send_otp(phone):
+        tx_id = secrets.token_hex(12)
+        data = SmsProvider._nikita_otp_post(
+            "send",
+            {"transaction_id": tx_id, "phone": phone.lstrip("+")},
+            "Не удалось отправить SMS. Попробуйте позже",
+        )
+        token = str(data.get("token") or "") if isinstance(data, dict) else ""
+        if isinstance(data, dict) and str(data.get("status")) == "0" and token:
+            return token
+        log.warning("Nikita OTP send rejected, tx=%s status=%s", tx_id,
+                    data.get("status") if isinstance(data, dict) else None)
+        raise ApiError("sms_unavailable", "Не удалось отправить SMS. Попробуйте позже", 503)
+
+    @staticmethod
+    def verify_otp(token, code):
+        if not code:
+            return "invalid"
+        data = SmsProvider._nikita_otp_post(
+            "verify",
+            {"code": code, "token": token},
+            "Не удалось проверить код. Попробуйте позже",
+        )
+        status_code = str(data.get("status", "")) if isinstance(data, dict) else ""
+        if status_code == "0":
+            return "valid"
+        if status_code in ("12", "13"):
+            return "expired"
+        if status_code == "14":
+            return "invalid"
+        log.warning("Nikita OTP verify failed, status=%s", status_code)
+        raise ApiError("sms_unavailable", "Не удалось проверить код. Попробуйте позже", 503)
 
 
 def request_otp(phone, ip="", device_id="", purpose="login"):
@@ -54,30 +159,63 @@ def request_otp(phone, ip="", device_id="", purpose="login"):
     if ip and OtpRequest.objects.filter(ip=ip, created_at__gte=now - timedelta(hours=1)).count() >= 20:
         raise ApiError("otp_limit", "Слишком много запросов с этого адреса", 429, {"retry_after": 3600})
 
-    code = settings.OTP_FAKE_CODE if settings.SMS_PROVIDER == "fake" else \
-        "".join(secrets.choice("0123456789") for _ in range(settings.OTP_LENGTH))
-    OtpRequest.objects.filter(phone=phone, status="SENT").update(status="EXPIRED")
-    OtpRequest.objects.create(phone=phone, code_hash=_hash(phone, code), ip=ip, device_id=device_id,
-                              purpose=purpose, expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS))
-    SmsProvider.send(phone, f"Кирпичи: код {code}")
+    test_admin = purpose == "admin" and settings.ADMIN_TEST_OTP_CODE
+    # Фиксированный код: в dev для всех, в prod — только для номеров из OTP_TEST_PHONES (ревью сторов, QA).
+    test_phone = phone in settings.OTP_TEST_PHONES
+    if settings.SMS_PROVIDER == "fake" and not settings.DEBUG and not test_admin and not test_phone:
+        raise ApiError("sms_unavailable", "SMS-сервис пока недоступен", 503)
+    uses_external_otp = settings.SMS_PROVIDER == "nikita_otp" and not test_admin and not test_phone
+    code = ""
+    if not uses_external_otp:
+        fixed = settings.SMS_PROVIDER == "fake" or test_phone
+        code = settings.OTP_FAKE_CODE if fixed else \
+            "".join(secrets.choice("0123456789") for _ in range(settings.OTP_LENGTH))
+        if test_admin:
+            code = test_admin
+    OtpRequest.objects.filter(phone=phone, purpose=purpose, status="SENT").update(status="EXPIRED")
+    otp = OtpRequest.objects.create(phone=phone, code_hash=_hash(phone, code) if code else "", ip=ip,
+                                    device_id=device_id, purpose=purpose,
+                                    expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS))
+    if uses_external_otp:
+        try:
+            otp.provider_token = SmsProvider.send_otp(phone)
+            otp.save(update_fields=["provider_token"])
+        except ApiError:
+            otp.delete()
+            raise
+    elif not test_admin and not (test_phone and settings.SMS_PROVIDER != "fake"):
+        try:
+            SmsProvider.send(phone, f"Кирпичи: код {code}")
+        except ApiError:
+            otp.delete()
+            raise
     return {"phone": phone, "resend_in": 60, "length": settings.OTP_LENGTH, "ttl": settings.OTP_TTL_SECONDS}
 
 
-def check_otp(phone, code):
+def check_otp(phone, code, purpose="login"):
     phone = normalize_phone(phone)
-    otp = OtpRequest.objects.filter(phone=phone, status="SENT").order_by("-created_at").first()
+    otp = OtpRequest.objects.filter(phone=phone, purpose=purpose, status="SENT").order_by("-created_at").first()
     if not otp or otp.expires_at < timezone.now():
         raise ApiError("otp_expired", "Код истёк. Запросите новый", 400)
     if otp.attempts >= 5:
         otp.status = "BLOCKED"
         otp.save(update_fields=["status"])
         raise ApiError("otp_attempts", "Превышено число попыток. Запросите новый код", 429)
-    if otp.code_hash != _hash(phone, code):
+    if otp.provider_token:
+        verdict = SmsProvider.verify_otp(otp.provider_token, code)
+        if verdict == "expired":
+            OtpRequest.objects.filter(pk=otp.pk, status="SENT").update(status="EXPIRED")
+            raise ApiError("otp_expired", "Код истёк. Запросите новый", 400)
+        if verdict != "valid":
+            OtpRequest.objects.filter(pk=otp.pk, status="SENT").update(attempts=F("attempts") + 1)
+            otp.attempts += 1
+            raise ApiError("otp_invalid", "Неверный код", 400, {"attempts_left": 5 - otp.attempts})
+    elif otp.code_hash != _hash(phone, code):
+        OtpRequest.objects.filter(pk=otp.pk, status="SENT").update(attempts=F("attempts") + 1)
         otp.attempts += 1
-        otp.save(update_fields=["attempts"])
         raise ApiError("otp_invalid", "Неверный код", 400, {"attempts_left": 5 - otp.attempts})
-    otp.status = "USED"
-    otp.save(update_fields=["status"])
+    if not OtpRequest.objects.filter(pk=otp.pk, status="SENT", attempts=otp.attempts).update(status="USED"):
+        raise ApiError("otp_expired", "Запросите новый код", 400)
     return phone
 
 

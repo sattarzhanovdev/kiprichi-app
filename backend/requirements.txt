@@ -10,3 +10,4 @@ requests>=2.32
 psycopg[binary]>=3.2
 gunicorn>=22.0
 imageio-ffmpeg>=0.5
+pypdfium2>=5,<6

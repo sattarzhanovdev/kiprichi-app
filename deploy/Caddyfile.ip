@@ -1,0 +1,53 @@
+{
+	default_sni {$KIRPICHI_DOMAIN}
+}
+
+(kirpichi_routes) {
+	# Вход по SMS открыт: backend сам отказывает, если SMS_PROVIDER=fake (кроме номеров из OTP_TEST_PHONES).
+	@disabled path /api/v1/billing/webhooks/fake* /pay/fake/*
+	handle @disabled {
+		respond "Service unavailable" 503
+	}
+
+	@privateMedia path /media/private /media/private/*
+	handle @privateMedia {
+		respond 404
+	}
+
+	@newOrder {
+		method POST
+		path /api/v1/billing/orders /api/v1/billing/orders/
+	}
+	handle @newOrder {
+		respond "Payments unavailable" 503
+	}
+
+	@admin path /admin /admin/*
+	handle @admin {
+		reverse_proxy admin:3000
+	}
+	@cabinet path /cabinet /cabinet/*
+	handle @cabinet {
+		reverse_proxy cabinet:3000
+	}
+	@api path /api/* /admin-api/* /media/* /legal/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle / {
+		redir /admin 302
+	}
+	handle {
+		respond 404
+	}
+}
+
+https://{$KIRPICHI_DOMAIN} {
+    tls {
+        issuer acme https://acme-v02.api.letsencrypt.org/directory {
+            profile shortlived
+            disable_tlsalpn_challenge
+        }
+    }
+    import kirpichi_routes
+}

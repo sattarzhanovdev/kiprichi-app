@@ -7,6 +7,7 @@ urlpatterns = [
     path("geo/cities/", views.cities),
     path("geo/districts/", views.districts),
     path("geo/suggest/", views.geo_suggest),
+    path("geo/address-suggestions/", views.address_suggestions),
     path("geo/geocode/", views.geocode),
     path("geo/reverse/", views.reverse_geocode),
     path("dictionaries/categories/", views.categories),

@@ -1,3 +1,6 @@
+import re
+
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
@@ -203,6 +206,59 @@ h1{{font-size:24px;letter-spacing:-.24px}}.v{{color:#6F737B;font-size:12px}}</st
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def address_suggestions(request):
+    """Быстрые подсказки из публичных адресов каталога, без внешнего геокодера."""
+    from apps.listings.models import Listing
+
+    from .address_directory import address_terms, suggestions
+
+    query = (request.query_params.get("q") or "").strip()[:100]
+    words = address_terms(query)
+    if len(query) < 2 or not words:
+        return Response([])
+    city = request.query_params.get("city")
+    exact_locations = Listing.objects.filter(
+        status="PUBLISHED", property__hide_exact_address=False, lat__isnull=False, lng__isnull=False,
+    ).filter(Q(snapshot__location_approximate=False) | Q(snapshot__location_approximate__isnull=True))
+    cities = City.objects.filter(is_active=True)
+    if city:
+        city_id = serializers.UUIDField().run_validation(city)
+        cities = cities.filter(id=city_id)
+        exact_locations = exact_locations.filter(city_id=city_id)
+    directory = suggestions(words, cities)
+
+    token = next((word for word in words if len(word) > 1 and not word[0].isdigit()), words[0])
+    locality = Q()
+    for spelling in {token, token.capitalize(), token.upper()}:
+        locality |= Q(snapshot__address__icontains=spelling)
+
+    rows = exact_locations.filter(locality).values(
+        "snapshot__address", "lat", "lng", "district_id", "district__name_ru", "city__name_ru",
+    )[:150]
+    found = {}
+    for row in rows:
+        address = row["snapshot__address"] or ""
+        address_words = address_terms(address)
+        if not all(any(part.startswith(word) for part in address_words) for word in words):
+            continue
+        key = (address.casefold(), row["city__name_ru"])
+        house = bool(re.search(r"\b\d+[а-яa-z]?(?:[/\-]\d+[а-яa-z]?)?$", address, re.IGNORECASE))
+        whole_house = house and words[-1][0].isdigit() and address_words[-1] == words[-1]
+        found.setdefault(key, (not whole_house, address.casefold(), {
+            "title": address, "address": address,
+            "subtitle": ", ".join(filter(None, [row["district__name_ru"], row["city__name_ru"]])),
+            "lat": row["lat"], "lng": row["lng"], "district_id": row["district_id"],
+            "has_house": house, "matches_house": whole_house,
+        }))
+    merged = {}
+    for item in directory + [row[2] for row in sorted(found.values(), key=lambda item: item[:2])]:
+        key = (tuple(address_terms(item["address"])), item["subtitle"].split(", ")[-1])
+        merged.setdefault(key, item)
+    return Response(sorted(merged.values(), key=lambda item: not item["matches_house"])[:6])
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def geocode(request):
     """Подсказки адресов с координатами и районом (SELL-03, R-03)."""
     from . import geocoder
@@ -224,10 +280,12 @@ def reverse_geocode(request):
         lat, lng = float(request.query_params["lat"]), float(request.query_params["lng"])
     except (KeyError, ValueError):
         raise ApiError("validation_error", "Нужны lat и lng", 400)
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise ApiError("validation_error", "Координаты вне диапазона", 400)
     city = City.objects.filter(id=request.query_params.get("city") or None).first()
     r = geocoder.reverse(lat, lng, city)
     if not r:
         d = geocoder.match_district(city.id if city else None, lat, lng)
-        r = {"address": "", "lat": lat, "lng": lng, "district_id": str(d.id) if d else None,
+        r = {"address": "", "lat": lat, "lng": lng, "has_house": False, "district_id": str(d.id) if d else None,
              "district_name": d.name_ru if d else None}
     return Response(r)

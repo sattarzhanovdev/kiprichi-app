@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from . import views
+from . import catalog, views
 
 router = SimpleRouter()
 router.register("dict/cities", views.CityAdmin, basename="a-cities")
@@ -26,6 +26,15 @@ urlpatterns = [
     path("users/", views.Users.as_view()),
     path("users/<uuid:pk>/", views.UserDetail.as_view()),
     path("organizations/", views.Organizations.as_view()),
+    path("organizations/<uuid:pk>/", catalog.OrganizationDetail.as_view()),
+    path("listings/", catalog.AllListings.as_view()),
+    path("listings/filters/", catalog.ListingFilters.as_view()),
+    path("listings/<uuid:pk>/", catalog.ListingDetail.as_view()),
+    path("map/listings/", catalog.MapListings.as_view()),
+    path("reels/", catalog.AllReels.as_view()),
+    path("leads/", catalog.AllLeads.as_view()),
+    path("leads/board/", catalog.LeadsBoard.as_view()),
+    path("overview/", catalog.Overview.as_view()),
     path("role-applications/", views.RoleApps.as_view()),
     path("role-applications/<uuid:pk>/<str:act>/", views.RoleAppAction.as_view()),
     path("moderation/listings/", views.ModerationListings.as_view()),

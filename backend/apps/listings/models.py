@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Organization, RoleProfile, Workspace
 from apps.core.models import BaseModel, Category, City, Dictionary, District
+from .chat_storage import ChatStorage
 
 User = settings.AUTH_USER_MODEL
 
@@ -142,6 +143,7 @@ class Listing(BaseModel):
     public_media = models.JSONField(default=list)
     title = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
+    closing_source = models.JSONField(default=dict, blank=True)
     contact_mode = models.CharField(max_length=12, default="SELF")
     channels = models.JSONField(default=list)
     show_in_reels = models.BooleanField(default=False)
@@ -237,7 +239,7 @@ class ContactEvent(BaseModel):
 
 
 class Reel(BaseModel):
-    STATUSES = [(s, s) for s in ["PENDING", "PUBLISHED", "REJECTED", "HIDDEN"]]
+    STATUSES = [(s, s) for s in ["PENDING", "PUBLISHED", "REJECTED", "HIDDEN", "DELETED"]]
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reels")
     author_pro = models.ForeignKey(RoleProfile, null=True, blank=True, on_delete=models.SET_NULL)
     listing = models.ForeignKey(Listing, null=True, blank=True, on_delete=models.SET_NULL, related_name="reels")
@@ -283,3 +285,49 @@ class ComplexRequest(BaseModel):
     name = models.CharField(max_length=120)
     phone = models.CharField(max_length=20)
     comment = models.TextField(blank=True)
+
+
+class ListingCoauthor(BaseModel):
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="coauthors")
+    membership = models.ForeignKey("accounts.Membership", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["listing", "membership"], name="unique_listing_coauthor")]
+
+
+class Conversation(BaseModel):
+    listing = models.ForeignKey(Listing, null=True, blank=True, on_delete=models.CASCADE, related_name="conversations")
+    realtor_request = models.ForeignKey("crm.RealtorRequest", null=True, blank=True, on_delete=models.CASCADE,
+                                       related_name="conversations")
+    buyer = models.ForeignKey(User, on_delete=models.CASCADE, related_name="buyer_conversations")
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="seller_conversations")
+    lead = models.ForeignKey("crm.Lead", null=True, blank=True, on_delete=models.SET_NULL)
+    origin = models.CharField(max_length=20, default="CATALOG")
+    last_message_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["listing", "buyer", "seller"], name="unique_listing_conversation"),
+            models.UniqueConstraint(fields=["realtor_request", "seller"], name="unique_realtor_request_conversation"),
+            models.CheckConstraint(condition=(
+                models.Q(listing__isnull=False, realtor_request__isnull=True)
+                | models.Q(listing__isnull=True, realtor_request__isnull=False)
+            ), name="chat_has_one_subject"),
+        ]
+
+
+class ChatMessage(BaseModel):
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(User, on_delete=models.CASCADE)
+    client_id = models.UUIDField(null=True, blank=True)
+    text = models.TextField(blank=True)
+    attachment = models.FileField(storage=ChatStorage(), upload_to="%Y/%m/", blank=True)
+    filename = models.CharField(max_length=180, blank=True)
+    kind = models.CharField(max_length=8, default="text")
+    mime_type = models.CharField(max_length=100, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["conversation", "-created_at", "-id"])]
+        constraints = [models.UniqueConstraint(fields=["conversation", "sender", "client_id"],
+                                               name="unique_chat_client_message")]

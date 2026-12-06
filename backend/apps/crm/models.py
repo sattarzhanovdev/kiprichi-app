@@ -21,12 +21,15 @@ class Contact(BaseModel):
     consent = models.ForeignKey(Consent, null=True, blank=True, on_delete=models.SET_NULL)
     source = models.CharField(max_length=40, blank=True)
     notes = models.TextField(blank=True)
+    # Согласие клиента на передачу контакта другим риелторам (биржа контактов) и откуда пришла запись.
+    transfer_consent_at = models.DateTimeField(null=True, blank=True)
+    origin_workspace = models.ForeignKey(Workspace, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     deleted_at = models.DateTimeField(null=True, blank=True)
 
 
 class Lead(BaseModel):
-    SOURCES = [(s, s) for s in ["CATALOG_CALL", "CATALOG_WHATSAPP", "CATALOG_TELEGRAM", "REELS",
-                                "REALTOR_REQUEST", "MANUAL", "RECOMMENDATION", "COMPLEX_FORM"]]
+    SOURCES = [(s, s) for s in ["CATALOG_CALL", "CATALOG_WHATSAPP", "CATALOG_TELEGRAM", "CATALOG_CHAT", "REELS",
+                                "REALTOR_REQUEST", "MANUAL", "RECOMMENDATION", "COMPLEX_FORM", "EXCHANGE"]]
     STAGES = [(s, s) for s in ["NEW", "FIRST_CONTACT", "VIEWING", "NEGOTIATION", "WON", "LOST"]]
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="leads")
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="leads")
