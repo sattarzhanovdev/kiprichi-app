@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Bell, Heart } from 'lucide-react-native';
+import { Bell, Bookmark } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Dimensions, FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,14 +27,14 @@ export default function Favorites() {
 
   if (!access) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top + 40 }}>
-        <EmptyState icon={<Heart color={colors.steel} size={48} strokeWidth={1.5} />} title="Сохраняйте понравившееся" text="Войдите, чтобы избранное синхронизировалось на всех устройствах" action="Войти" onAction={() => router.push('/auth/phone')} />
+      <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + 40 }}>
+        <EmptyState icon={<Bookmark color={colors.steel} size={48} strokeWidth={1.5} />} title="Сохраняйте понравившееся" text="Войдите, чтобы избранное синхронизировалось на всех устройствах" action="Войти" onAction={() => router.push('/auth/phone')} />
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>
         <T v="title">Избранное</T>
         <View style={{ marginTop: 16 }}>
@@ -50,7 +50,7 @@ export default function Favorites() {
             refreshing={objects.isRefetching}
             onRefresh={objects.refetch}
             renderItem={({ item }) => <ListingCard item={item} width={W - 32} />}
-            ListEmptyComponent={<EmptyState icon={<Heart color={colors.steel} size={48} strokeWidth={1.5} />} title="Пока пусто" text="Нажмите на сердечко на карточке объекта" action="Перейти к поиску" onAction={() => router.push('/search')} />}
+            ListEmptyComponent={<EmptyState icon={<Bookmark color={colors.steel} size={48} strokeWidth={1.5} />} title="Пока пусто" text="Нажмите «Сохранить» в Reels или на значок закладки в карточке объекта" action="Перейти к поиску" onAction={() => router.push('/search')} />}
           />
         )
       ) : tab === 'searches' ? (

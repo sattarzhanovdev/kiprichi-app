@@ -1,9 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { get } from '@/api/client';
-import { EmptyState, Header, Loader, Screen, Segmented, T, tabular } from '@/components/ui';
+import { ArtEmpty } from '@/components/MockKit';
+import { Header, Loader, Screen, Segmented, T, tabular } from '@/components/ui';
 import { date, num } from '@/lib/format';
 import { colors } from '@/theme/tokens';
 
@@ -19,7 +20,7 @@ export default function LedgerHistory() {
   const items = q.data?.pages.flatMap((p: any) => p.results) ?? [];
   return (
     <Screen scroll={false} header={<Header title="История операций" />}>
-      <View style={{ padding: 16 }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         <Segmented value={kind} onChange={setKind} options={[{ value: 'all', label: 'Все' }, { value: 'earn', label: 'Начисления' }, { value: 'spend', label: 'Списания' }]} />
       </View>
       {q.isLoading ? <Loader /> : (
@@ -27,17 +28,17 @@ export default function LedgerHistory() {
           data={items}
           keyExtractor={(e: any) => e.id}
           onEndReached={() => q.hasNextPage && q.fetchNextPage()}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
+          contentContainerStyle={{ paddingHorizontal: 20 }}
           renderItem={({ item: e }) => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.fog }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }}>
               <View style={{ flex: 1 }}>
                 <T v="body">{e.title || e.kind}</T>
-                <T v="caption">{date(e.created_at, true)}</T>
+                <T v="caption" color={colors.muted}>{date(e.created_at, true)}</T>
               </View>
               <T v="subheading" weight={600} style={tabular} color={e.amount > 0 ? colors.success : colors.ink}>{e.amount > 0 ? '+' : '−'}{num(Math.abs(e.amount))}</T>
             </View>
           )}
-          ListEmptyComponent={<EmptyState title="Операций пока нет" />}
+          ListEmptyComponent={<ArtEmpty art="bricks" title="Операций пока нет" text="Здесь появятся начисления и списания кирпичей" />}
         />
       )}
     </Screen>

@@ -1,13 +1,14 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { API_URL, post } from '@/api/client';
-import { Button, Checkbox, Header, Input, Screen, T } from '@/components/ui';
+import { Button, Checkbox, Header, Input, ProgressSteps, Screen, T } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { useAppConfig } from '@/lib/hooks';
-import { colors, type } from '@/theme/tokens';
+import { colors } from '@/theme/tokens';
 
 function mask(d: string) {
   const p = [d.slice(0, 3), d.slice(3, 6), d.slice(6, 9)].filter(Boolean);
@@ -42,18 +43,19 @@ export default function Phone() {
   const openDoc = (doc: string) => WebBrowser.openBrowserAsync(`${API_URL}/legal/${doc}/`);
 
   return (
-    <Screen header={<Header />} footer={<Button title="Получить код" onPress={submit} disabled={!valid} loading={loading} testID="get-code" />}>
-      <T v="title">Вход в Кирпичи</T>
-      <T v="bodySm" style={{ marginTop: 8, marginBottom: 24 }}>Отправим SMS с кодом подтверждения</T>
+    <Screen contentStyle={{ paddingHorizontal: 24 }} header={<Header />} footer={<Button title="Получить код" onPress={submit} disabled={!valid} loading={loading} testID="get-code" />}>
+      <ProgressSteps step={1} total={3} />
+      <T v="title" style={{ marginTop: 22 }}>Добро пожаловать!</T>
+      <T v="bodySm" style={{ marginTop: 8, marginBottom: 24 }}>Отправим код подтверждения в WhatsApp</T>
       <Input
-        label="Номер телефона"
+        accessibilityLabel="Номер телефона"
+        fieldStyle={{ borderRadius: 24, borderColor: colors.fog, height: 44 }}
         value={mask(digits)}
         onChangeText={(t) => setDigits(t.replace(/\D/g, '').slice(0, 9))}
         keyboardType="number-pad"
         textContentType="telephoneNumber"
         autoComplete="tel"
         placeholder="700 123 456"
-        autoFocus
         error={error}
         prefix={
           <View style={{ backgroundColor: colors.paper, borderRadius: 6, paddingHorizontal: 8, height: 32, justifyContent: 'center' }}>
@@ -62,14 +64,19 @@ export default function Phone() {
         }
       />
       <Checkbox checked={consent} onChange={setConsent}>
-        <Text style={[type.bodySm]}>
+        <T v="bodySm">
           Я принимаю{' '}
           <Text style={{ color: colors.ink, textDecorationLine: 'underline' }} onPress={() => openDoc('terms')}>условия использования</Text>
           {' '}и{' '}
           <Text style={{ color: colors.ink, textDecorationLine: 'underline' }} onPress={() => openDoc('privacy')}>политику конфиденциальности</Text>
-        </Text>
+        </T>
       </Checkbox>
-      <T v="caption" style={{ marginTop: 16 }}>В тестовой среде код всегда 0000</T>
+      <Image
+        source={require('../../assets/phone-floor-plan.webp')}
+        contentFit="contain"
+        accessible={false}
+        style={{ height: 220, marginHorizontal: -12, marginTop: 21 }}
+      />
     </Screen>
   );
 }

@@ -1,12 +1,17 @@
 /** Дизайн-токены «Кирпичи» (ТЗ 6.2–6.3, по DESIGN.md с исправлениями). Магические цвета в экранах запрещены. */
 export const colors = {
-  ember: '#FF5900', // единственный акцент: primary-кнопка, активный таб, индикатор вкладки
-  emberPressed: '#E04E00',
-  emberTint: '#FFF1EA',
+  ember: '#E98936', // единственный акцент (макет): primary-кнопка, активный таб, индикатор вкладки
+  emberPressed: '#D47522',
+  emberTint: '#F8E0CB',
   abyss: '#000710',
   carbon: '#15191E',
   ink: '#000000',
   paper: '#FFFFFF',
+  warmCanvas: '#F4F1ED',
+  canvas: '#F4F1EC', // тёплая «бумага» макета — фон экранов
+  line: '#D4CEC6', // тонкие обводки‑пилюли макета
+  muted: '#8A847C', // вторичный текст макета
+  warmTile: '#E9E3DB',
   fog: '#F3F3F7',
   mist: '#B9BBC6',
   steel: '#8B8D98',
@@ -29,9 +34,9 @@ export const radius = { tag: 6, card: 12, input: 12, button: 12, sheet: 16, avat
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 24: 24, 32: 32, 48: 48 } as const;
 
 export const font = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
+  regular: 'Manrope_400Regular',
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
 } as const;
 
 /** Мобильная шкала (ТЗ 6.3). letterSpacing = size × em. */

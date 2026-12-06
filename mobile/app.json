@@ -4,7 +4,7 @@
     "slug": "kirpichi",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/kirpichi-app-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
@@ -17,16 +17,15 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#F4EADE",
+        "foregroundImage": "./assets/kirpichi-adaptive-foreground.png",
+        "monochromeImage": "./assets/kirpichi-adaptive-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "kg.kirpichi.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/kirpichi-favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -46,7 +45,8 @@
           "imageWidth": 120
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      ["expo-audio", { "microphonePermission": "Разрешите «Кирпичам» записывать голосовые сообщения." }]
     ],
     "scheme": "kirpichi",
     "splash": {

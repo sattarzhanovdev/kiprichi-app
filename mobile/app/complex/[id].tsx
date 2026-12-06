@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Dimensions, ScrollView, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get, post } from '@/api/client';
@@ -41,7 +41,7 @@ export default function ComplexScreen() {
     }
   };
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <Image source={{ uri: c.cover_url }} style={{ width: W, height: W * 0.75, backgroundColor: colors.fog }} contentFit="cover" />
         <View style={{ position: 'absolute', top: insets.top + 8, left: 16 }}>
@@ -82,7 +82,7 @@ export default function ComplexScreen() {
           ) : null}
         </View>
       </ScrollView>
-      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.fog }}>
+      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.canvas, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
         <Button title="Оставить заявку в отдел продаж" onPress={() => requireAuth(() => setForm({}), 'Войдите, чтобы отправить заявку')} />
       </View>
       <Sheet visible={!!form} onClose={() => setForm(null)} title="Заявка в отдел продаж">

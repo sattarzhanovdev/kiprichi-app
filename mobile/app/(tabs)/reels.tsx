@@ -1,16 +1,17 @@
+import { useEvent } from 'expo';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { useVideoPlayer, VideoPlayer, VideoView } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bookmark, Flag, Heart, Share as ShareIcon } from 'lucide-react-native';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, FlatList, Pressable, Share, StyleSheet, View } from "react-native";
+import { Bookmark, Flag, Heart, Play, Share as ShareIcon, Volume2, VolumeX } from 'lucide-react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Dimensions, FlatList, GestureResponderEvent, Platform, Pressable, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { del, get, post } from '@/api/client';
 import { ComplaintSheet } from '@/components/ListingSheets';
-import { Avatar, Button, EmptyState, Loader, T, tabular } from '@/components/ui';
+import { Avatar, Button, Loader, T, tabular } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { money } from '@/lib/format';
 import { useFavorite } from '@/lib/hooks';
@@ -18,10 +19,10 @@ import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 
 const { width: W } = Dimensions.get('window');
+const REEL_VIEWABILITY = { itemVisiblePercentThreshold: 70 };
 const TABS = [
   { key: 'for_you', label: 'Для вас' },
   { key: 'nearby', label: 'Рядом' },
-  { key: 'new_buildings', label: 'Новостройки' },
 ];
 
 /** C-20: лента Reels — вертикальная, автоплей видимого, предзагрузка следующих, события досмотра. */
@@ -30,6 +31,7 @@ export default function Reels() {
   const { start } = useLocalSearchParams<{ start?: string }>();
   const { cityId } = useSession();
   const [tab, setTab] = useState('for_you');
+  const [muted, setMuted] = useState(false);
   const [height, setHeight] = useState(0);
   const [active, setActive] = useState(0);
   const focused = useIsFocusedSafe();
@@ -40,31 +42,50 @@ export default function Reels() {
     getNextPageParam: (l: any) => l.next || undefined,
   });
   const items = q.data?.pages.flatMap((p: any) => p.results) ?? [];
-  const onViewable = useRef(({ viewableItems }: { viewableItems: any[] }) => {
+  const toggleMute = useCallback(() => setMuted((value) => !value), []);
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: any[] }) => {
     if (viewableItems[0]?.index != null) setActive(viewableItems[0].index);
-  }).current;
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.abyss }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-      {q.isLoading || !height ? <Loader /> : items.length === 0 ? (
-        <EmptyState title="Пока нет видео" text="Загляните позже" />
+      {q.isLoading || !height ? (
+        <View style={st.center}><Loader /></View>
+      ) : q.isError ? (
+        <View style={st.center}>
+          <T v="heading" center color={colors.paper}>Не удалось загрузить видео</T>
+          <T v="bodySm" center color={colors.mist} style={{ marginTop: 8, marginBottom: 20 }}>Проверьте соединение и попробуйте снова</T>
+          <Button title="Повторить" small onPress={() => q.refetch()} />
+        </View>
+      ) : items.length === 0 ? (
+        <View style={st.center}>
+          <T v="heading" center color={colors.paper}>Пока нет видео</T>
+          <T v="bodySm" center color={colors.mist} style={{ marginTop: 8, marginBottom: 20 }}>Опубликованные Reels появятся здесь</T>
+          <Button title="Обновить" small onPress={() => q.refetch()} />
+        </View>
       ) : (
         <FlatList
+          key={`${tab}:${cityId}:${start ?? ''}`}
           data={items}
           keyExtractor={(r: any) => r.id}
           pagingEnabled
+          decelerationRate="fast"
+          disableIntervalMomentum
+          removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
           onViewableItemsChanged={onViewable}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 70 }}
+          viewabilityConfig={REEL_VIEWABILITY}
           onEndReached={() => q.hasNextPage && q.fetchNextPage()}
           windowSize={3}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
           getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })}
-          renderItem={({ item, index }) => <ReelItem reel={item} height={height} active={focused && index === active} preload={Math.abs(index - active) <= 2} />}
+          renderItem={({ item, index }) => <ReelItem reel={item} height={height} active={focused && index === active} preload={focused && (index === active || index === active + 1)} muted={muted} onToggleMute={toggleMute} />}
         />
       )}
       <View style={[st.tabs, { top: insets.top + 8 }]}>
         {TABS.map((t) => (
-          <Pressable key={t.key} onPress={() => setTab(t.key)} hitSlop={8}>
+          <Pressable key={t.key} onPress={() => { if (tab !== t.key) { setActive(0); setTab(t.key); } }} hitSlop={8}>
             <T v="subheading" weight={600} color={tab === t.key ? colors.paper : colors.steel}>{t.label}</T>
             {tab === t.key ? <View style={{ height: 2, backgroundColor: colors.ember, marginTop: 4 }} /> : null}
           </Pressable>
@@ -82,7 +103,9 @@ function useIsFocusedSafe() {
   }
 }
 
-function ReelItem({ reel, height, active, preload }: { reel: any; height: number; active: boolean; preload: boolean }) {
+function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
+  reel: any; height: number; active: boolean; preload: boolean; muted: boolean; onToggleMute: () => void;
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { requireAuth } = useSession();
@@ -90,8 +113,12 @@ function ReelItem({ reel, height, active, preload }: { reel: any; height: number
   const [complaint, setComplaint] = useState(false);
   const [liked, setLiked] = useState<boolean>(!!reel.is_liked);
   const [likes, setLikes] = useState<number>(reel.likes || 0);
-  const pop = useRef(new Animated.Value(1)).current;
-  const lastTap = useRef(0);
+  const [pop] = useState(() => new Animated.Value(1));
+  const [paused, setPaused] = useState(false);
+  const [heartPoint, setHeartPoint] = useState<{ x: number; y: number } | null>(null);
+  const [heartMotion] = useState(() => new Animated.Value(0));
+  const VolumeIcon = muted ? VolumeX : Volume2;
+  const pendingTap = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Лайк: оптимистично, с откатом при ошибке; гостю — шторка входа
   const toggleLike = (force?: boolean) => requireAuth(async () => {
@@ -111,13 +138,43 @@ function ReelItem({ reel, height, active, preload }: { reel: any; height: number
       setLikes((n) => n + (next ? -1 : 1));
     }
   }, 'Войдите, чтобы ставить лайки');
-  const onDoubleTap = () => {
-    const now = Date.now();
-    if (now - lastTap.current < 280) toggleLike(true);
-    lastTap.current = now;
+  useEffect(() => () => {
+    if (pendingTap.current !== null) clearTimeout(pendingTap.current);
+    pendingTap.current = null;
+  }, [active]);
+
+  useEffect(() => {
+    if (!heartPoint || !active) return;
+    heartMotion.setValue(0);
+    const animation = Animated.timing(heartMotion, { toValue: 1, duration: 530, useNativeDriver: true });
+    animation.start(({ finished }) => { if (finished) setHeartPoint(null); });
+    return () => animation.stop();
+  }, [active, heartMotion, heartPoint]);
+
+  const onMediaTap = ({ nativeEvent }: GestureResponderEvent) => {
+    if (!active) return;
+    if (pendingTap.current !== null) {
+      clearTimeout(pendingTap.current);
+      pendingTap.current = null;
+      heartMotion.setValue(0);
+      setHeartPoint({ x: nativeEvent.locationX, y: nativeEvent.locationY });
+      toggleLike(true);
+      return;
+    }
+    pendingTap.current = setTimeout(() => {
+      pendingTap.current = null;
+      if (reel.kind === 'video') setPaused((value) => !value);
+    }, 250);
   };
   const sent = useRef<Set<number>>(new Set());
-  const scale = useRef(new Animated.Value(1)).current;
+  const trackProgress = useCallback((progress: number) => {
+    for (const milestone of [25, 50, 75, 100]) {
+      if (progress < milestone || sent.current.has(milestone)) continue;
+      sent.current.add(milestone);
+      track(`reels_view_${milestone}`, reel.id);
+    }
+  }, [reel.id]);
+  const [scale] = useState(() => new Animated.Value(1));
 
   const event = useCallback((kind: string, pct?: number) => {
     post(`/reels/${reel.id}/events/`, { kind, pct }, { b2c: true }).catch(() => {});
@@ -139,33 +196,50 @@ function ReelItem({ reel, height, active, preload }: { reel: any; height: number
   const toCard = () => {
     event('to_card');
     track('reels_to_card', reel.id);
-    router.push(`/listing/${reel.listing.id}`);
+    router.push({ pathname: '/listing/[id]', params: { id: reel.listing.id, reel: reel.id } });
   };
 
   return (
     <View style={{ height, width: W, backgroundColor: colors.abyss }}>
-      {reel.kind === 'video' && preload ? (
-        <ReelVideo uri={reel.video_url} active={active} onProgress={(p) => {
-          for (const m of [25, 50, 75, 100]) if (p >= m && !sent.current.has(m)) { sent.current.add(m); track(`reels_view_${m}`, reel.id); }
-        }} />
-      ) : (
-        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale }] }]}>
-          <Image source={{ uri: reel.poster_url }} style={StyleSheet.absoluteFill} contentFit="cover" />
-        </Animated.View>
-      )}
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale }] }]}>
+        <Image source={reel.poster_url} recyclingKey={reel.id} style={StyleSheet.absoluteFill} contentFit="cover" />
+      </Animated.View>
+      {reel.kind === 'video' && reel.video_url && preload ? (
+        <ReelVideo uri={reel.video_url} visible={active} playing={active && !paused} muted={muted} onProgress={trackProgress} />
+      ) : null}
       {/* Мягкие градиенты: сверху — под вкладки, снизу — под подпись. Центр кадра остаётся чистым. */}
       <LinearGradient pointerEvents="none" colors={[colors.overlay, 'transparent']} style={[st.grad, { top: 0, height: insets.top + 90 }]} />
       <LinearGradient pointerEvents="none" colors={['transparent', colors.scrimSoft, colors.scrimStrong]} locations={[0, 0.45, 1]} style={[st.grad, { bottom: 0, height: Math.round(height * 0.38) }]} />
-      <Pressable style={StyleSheet.absoluteFill} onPress={onDoubleTap} accessibilityLabel="Двойное касание — лайк" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onMediaTap} accessibilityRole="button"
+        accessibilityLabel={reel.kind === 'video' ? (paused ? 'Продолжить видео' : 'Поставить видео на паузу') : 'Нравится'}
+        accessibilityHint="Двойное касание — лайк">
+        {active && paused && reel.kind === 'video' ? <View style={st.pauseOverlay} pointerEvents="none">
+          <View style={st.playIcon}><Play size={30} color={colors.paper} fill={colors.paper} /></View>
+        </View> : null}
+      </Pressable>
+      {active && heartPoint ? (
+        <Animated.View pointerEvents="none" aria-hidden
+          style={[st.tapHeart, {
+            left: heartPoint.x - 28, top: heartPoint.y - 28,
+            opacity: heartMotion.interpolate({ inputRange: [0, 0.18, 0.65, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [{ scale: heartMotion.interpolate({ inputRange: [0, 0.3, 0.58, 1], outputRange: [0.45, 1.2, 1, 0.88] }) }],
+          }]}>
+          <Heart size={56} color={colors.paper} fill={colors.ember} strokeWidth={1.2} />
+        </Animated.View>
+      ) : null}
       <View style={[st.side, { bottom: 140 }]}>
-        <Pressable onPress={() => toggleLike()} style={st.sideBtn} accessibilityLabel={liked ? 'Убрать лайк' : 'Нравится'}>
+        {reel.kind === 'video' ? <Pressable onPress={onToggleMute} style={st.sideBtn}
+          accessibilityRole="button" accessibilityLabel={muted ? 'Включить звук' : 'Выключить звук'}>
+          <VolumeIcon color={colors.paper} size={26} strokeWidth={1.75} />
+        </Pressable> : null}
+        <Pressable onPress={() => toggleLike()} style={st.sideBtn} accessibilityRole="button" accessibilityLabel={liked ? 'Убрать лайк с ролика' : 'Лайкнуть ролик'}>
           <Animated.View style={{ transform: [{ scale: pop }] }}>
             <Heart color={liked ? colors.ember : colors.paper} fill={liked ? colors.ember : 'transparent'} size={32} strokeWidth={1.75} />
           </Animated.View>
           <T v="caption" weight={600} color={colors.paper} style={st.shadowText}>{likes}</T>
         </Pressable>
         {reel.listing ? (
-          <Pressable onPress={fav.toggle} style={st.sideBtn} accessibilityLabel={fav.active ? 'Убрать объект из избранного' : 'Сохранить объект в избранное'}>
+          <Pressable onPress={fav.toggle} style={st.sideBtn} accessibilityRole="button" accessibilityLabel={fav.active ? 'Убрать объект из избранного' : 'Сохранить объект в избранное'}>
             <Bookmark color={colors.paper} fill={fav.active ? colors.paper : 'transparent'} size={28} strokeWidth={1.75} />
             <T v="caption" weight={600} color={colors.paper} style={st.shadowText}>{fav.active ? 'В избранном' : 'Сохранить'}</T>
           </Pressable>
@@ -195,22 +269,58 @@ function ReelItem({ reel, height, active, preload }: { reel: any; height: number
   );
 }
 
-function ReelVideo({ uri, active, onProgress }: { uri: string; active: boolean; onProgress: (pct: number) => void }) {
-  const player = useVideoPlayer(uri, (p) => { p.loop = true; p.muted = false; p.timeUpdateEventInterval = 1; });
+function setPlayerMuted(player: VideoPlayer, muted: boolean) {
+  player.muted = muted;
+}
+
+function ReelVideo({ uri, visible, playing, muted, onProgress }: {
+  uri: string; visible: boolean; playing: boolean; muted: boolean; onProgress: (pct: number) => void;
+}) {
+  const source = useMemo(() => ({ uri, useCaching: true }), [uri]);
+  const player = useVideoPlayer(source, (p) => {
+    p.loop = true;
+    p.muted = muted;
+    p.timeUpdateEventInterval = 1;
+    if (Platform.OS === 'android') {
+      p.bufferOptions = { preferredForwardBufferDuration: 5, minBufferForPlayback: 0.6 };
+    }
+  });
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
-    if (active) player.play(); else player.pause();
-  }, [active, player]);
+    if (!playing || (status !== 'loading' && status !== 'idle')) return;
+    const timer = setTimeout(() => setWaiting(true), 350);
+    return () => { clearTimeout(timer); setWaiting(false); };
+  }, [playing, status]);
   useEffect(() => {
+    if (playing) player.play(); else player.pause();
+  }, [playing, player]);
+  useEffect(() => { setPlayerMuted(player, muted); }, [muted, player]);
+  useEffect(() => {
+    if (!visible) return;
     const sub = player.addListener('timeUpdate', (e: any) => {
       if (player.duration) onProgress((e.currentTime / player.duration) * 100);
     });
     return () => sub.remove();
-  }, [player, onProgress]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
+  }, [player, onProgress, visible]);
+  return visible ? (
+    <>
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} useExoShutter={false} />
+      {waiting ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, st.center]}>
+          <ActivityIndicator color={colors.paper} accessibilityLabel="Загружаем видео" />
+        </View>
+      ) : null}
+    </>
+  ) : null;
 }
 
 const st = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   tabs: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 24 },
+  tapHeart: { position: 'absolute', width: 56, height: 56 },
+  pauseOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  playIcon: { width: 66, height: 66, borderRadius: 33, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
   grad: { position: 'absolute', left: 0, right: 0 },
   shadowText: { textShadowColor: colors.overlay, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   side: { position: 'absolute', right: 12, alignItems: 'center', gap: 20 },

@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
-import { post } from '@/api/client';
-import { Button, Header, Screen, T } from '@/components/ui';
+import { get, post } from '@/api/client';
+import { TextInput, Button, Header, Screen, T } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { formatPhone } from '@/lib/format';
 import { useSession } from '@/stores/session';
@@ -40,7 +40,10 @@ export default function Otp() {
       qc.invalidateQueries();
       const acc = r.account;
       if (acc.last_workspace_id && acc.last_active_role !== 'b2c') {
-        await s.setCabinet({ key: acc.last_active_role, kind: 'b2b', workspaceId: acc.last_workspace_id });
+        // Подтягиваем название и тип кабинета, чтобы шапка и профиль сразу показывали «АН «Ордо»», а не общий ярлык.
+        const list = await get('/me/cabinets/', undefined, { b2c: true }).catch(() => null);
+        const c = list?.cabinets?.find((x: any) => x.key === acc.last_active_role);
+        await s.setCabinet({ key: acc.last_active_role, kind: 'b2b', workspaceId: acc.last_workspace_id, title: c?.title, orgType: c?.org_type });
       }
       if (r.is_new) {
         router.replace('/auth/profile-setup');
@@ -78,10 +81,10 @@ export default function Otp() {
   return (
     <Screen header={<Header />}>
       <T v="title">Введите код</T>
-      <T v="bodySm" style={{ marginTop: 8, marginBottom: 32 }}>Отправили SMS на {formatPhone(phone)}</T>
+      <T v="bodySm" style={{ marginTop: 8, marginBottom: 32 }}>Код подтверждения для номера {formatPhone(phone)}</T>
       <Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 12 }}>
         {Array.from({ length: LEN }).map((_, i) => (
-          <View key={i} style={{ width: 52, height: 56, borderRadius: radius.input, backgroundColor: colors.fog, borderWidth: 1, borderColor: error ? colors.danger : i === code.length ? colors.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+          <View key={i} style={{ width: 52, height: 56, borderRadius: radius.input, backgroundColor: colors.paper, borderWidth: 1.2, borderColor: error ? colors.danger : i === code.length ? colors.ember : colors.line, alignItems: 'center', justifyContent: 'center' }}>
             <T v="title">{code[i] || ''}</T>
           </View>
         ))}

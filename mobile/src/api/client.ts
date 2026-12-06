@@ -100,11 +100,18 @@ export async function uploadMedia(
   file: { uri: string; mimeType?: string | null; fileName?: string | null; fileSize?: number | null; duration?: number | null },
   kind: 'photo' | 'video' | 'plan',
   propertyId?: string,
+  onProgress?: (fraction: number) => void,
 ) {
   const mime = file.mimeType || (kind === 'video' ? 'video/mp4' : 'image/jpeg');
   const pre = await post('/media/presign/', { kind, mime, size: file.fileSize || 0, property_id: propertyId });
   const form = new FormData();
   form.append('file', { uri: file.uri, name: file.fileName || `upload.${kind === 'video' ? 'mp4' : 'jpg'}`, type: mime } as any);
-  await api.post(`/media/${pre.media_id}/upload/`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
-  return post(`/media/${pre.media_id}/complete/`, { duration: file.duration ? file.duration / 1000 : undefined });
+  await api.post(`/media/${pre.media_id}/upload/`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 300000,
+    onUploadProgress: onProgress ? ({ progress, loaded, total }) => {
+      const fraction = progress ?? (total ? loaded / total : undefined);
+      if (fraction !== undefined) onProgress(Math.max(0, Math.min(1, fraction)));
+    } : undefined,
+  });
+  onProgress?.(1);
+  return post(`/media/${pre.media_id}/complete/`, { duration: file.duration ? file.duration / 1000 : undefined }, { timeout: 300000 });
 }

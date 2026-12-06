@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Receipt } from 'lucide-react-native';
+import { ArrowRight, Receipt } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -31,7 +31,9 @@ export default function Purchases() {
                 <T v="caption">№ {String(o.id).slice(0, 8)} · {dmy(o.paid_at || o.created_at)}</T>
               </View>
               {o.entitlement?.valid_until ? <T v="caption" style={{ marginTop: 6 }}>Доступ до {dmy(o.entitlement.valid_until)}</T> : null}
-              {report ? <T v="bodySm" weight={500} color={colors.ink} style={{ marginTop: 6 }}>Открыть отчёт →</T> : null}
+              {report ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
+                <T v="bodySm" weight={500} color={colors.ink}>Открыть отчёт</T><ArrowRight size={15} color={colors.ink} />
+              </View> : null}
             </Pressable>
           );
         })}

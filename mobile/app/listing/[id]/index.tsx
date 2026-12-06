@@ -1,39 +1,45 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BadgeCheck, ChartColumn, ChevronLeft, ChevronRight, Heart, MapPin, MessageSquare, Phone, Play, Share as ShareIcon } from 'lucide-react-native';
+import { ArrowRight, ArrowUpRight, Star, BadgeCheck, ChartColumn, ChevronLeft, ChevronRight, Bookmark, MapPin, Maximize, MessageSquare, Phone, Play, Share as ShareIcon } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Dimensions, FlatList, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { Circle, PropertyMap as MapView, PropertyMarker as Marker } from '@/components/PropertyMap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Conversation } from '@/api/chat';
 import { get, post } from '@/api/client';
+import { mockLine } from '@/components/MockCriteria';
+import { mock, MockButton } from '@/components/Mockup';
+import { PurchaseOptions } from '@/components/PurchaseOptions';
 import { ListingCard } from '@/components/ListingCard';
-import { Avatar, Button, Checkbox, Divider, EmptyState, ErrorState, IconButton, Input, KV, Loader, Radio, Sheet, T, Tag, tabular, toast } from '@/components/ui';
+import { Avatar, Button, Divider, EmptyState, ErrorState, KV, Loader, T, tabular, toast } from '@/components/ui';
 import { track } from '@/lib/analytics';
-import { date, formatPhone, money, num } from '@/lib/format';
-import { useDict, useFavorite } from '@/lib/hooks';
+import { date, money, num, params } from '@/lib/format';
+import { useFavorite } from '@/lib/hooks';
 import { ComplaintSheet, ContactSheet } from '@/components/ListingSheets';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
 
 const W = Dimensions.get('window').width;
-const GH = Math.round(W * 0.85);
+const GW = W - 48;
+const GH = Math.round(GW * 1.19);
 
 /** C-10: карточка объекта — публичный снимок Listing, без внутренних CRM-полей. */
 export default function ListingScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, reel } = useLocalSearchParams<{ id: string; reel?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { requireAuth } = useSession();
   const q = useQuery({ queryKey: ['listing', id], queryFn: () => get(`/catalog/listings/${id}/`) });
   const similar = useQuery({ queryKey: ['similar', id], queryFn: () => get(`/catalog/listings/${id}/similar/`), enabled: !!q.data });
   const history = useQuery({ queryKey: ['price-history', id], queryFn: () => get(`/catalog/listings/${id}/price-history/`), enabled: !!q.data });
+  const [draggingSlider, setDraggingSlider] = useState(false);
   const [page, setPage] = useState(0);
   const [descOpen, setDescOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [contact, setContact] = useState<null | 'call' | 'message'>(null);
+  const [openingChat, setOpeningChat] = useState(false);
   const [complaint, setComplaint] = useState(false);
   const l = q.data;
   const fav = useFavorite(id!, !!l?.is_favorite);
@@ -52,88 +58,129 @@ export default function ListingScreen() {
     );
   }
   const media = l.media.filter((m: any) => m.kind !== 'video');
-  const hasVideo = l.media.some((m: any) => m.kind === 'video');
+  const videoIndex = l.media.findIndex((m: any) => m.kind === 'video');
+  const hasVideo = videoIndex >= 0;
+  const openMap = () => router.push({ pathname: '/map', params: { listing: l.id } });
   const planIdx = media.findIndex((m: any) => m.kind === 'plan');
   const priceKgs = l.currency === 'USD' ? `≈ ${num(l.price_kgs)} сом` : null;
   const share = () => Share.share({ message: `${l.title} — ${money(l.price, l.currency)}\nhttps://kirpichi.kg/listing/${l.id}` });
+  const openChat = () => requireAuth(async () => {
+    setOpeningChat(true);
+    try {
+      const conversation = await post<Conversation>(`/catalog/listings/${l.id}/chat/`, { reel });
+      router.push({ pathname: '/messages/[id]', params: { id: conversation.id } });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Не удалось открыть чат');
+    } finally {
+      setOpeningChat(false);
+    }
+  }, 'Войдите, чтобы написать автору');
   const openGallery = (index: number) => { track('gallery_open', l.id); router.push({ pathname: '/listing/[id]/gallery', params: { id: l.id, index: String(index) } }); };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        {/* Галерея */}
-        <View style={{ height: GH, backgroundColor: colors.fog }}>
-          <FlatList
-            data={media}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(m: any) => m.id}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / W))}
-            renderItem={({ item, index }) => (
-              <Pressable onPress={() => openGallery(index)}>
-                <Image source={{ uri: item.url }} style={{ width: W, height: GH, backgroundColor: item.kind === 'plan' ? colors.paper : colors.fog }} contentFit={item.kind === 'plan' ? 'contain' : 'cover'} />
+    <View style={{ flex: 1, backgroundColor: mock.paper }}>
+      <ScrollView scrollEnabled={!draggingSlider} contentContainerStyle={{ paddingBottom: 110 }}>
+        <View style={[st.topBar, { marginTop: insets.top + 5 }]}>
+          <Pressable accessibilityLabel="Назад" accessibilityRole="button" onPress={() => router.back()} style={st.topIcon}>
+            <ChevronLeft size={17} color={mock.muted} />
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          {!l.is_own ? <MockButton title={openingChat ? 'Открываем…' : 'Чат с продавцом'} onPress={openChat} disabled={openingChat} /> : null}
+          <Pressable accessibilityLabel="Поделиться объявлением" accessibilityRole="button" onPress={share} style={st.topIcon}>
+            <ShareIcon size={16} color={mock.muted} />
+          </Pressable>
+        </View>
+        <View style={st.gallery}>
+          <FlatList data={media} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+            initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
+            keyExtractor={(item: any) => item.id}
+            onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / GW))}
+            renderItem={({ item }) => (
+              <Pressable accessibilityRole="button" accessibilityLabel="Открыть фото"
+                onPress={() => openGallery(l.media.findIndex((original: any) => original.id === item.id))}>
+                <Image source={item.preview_url || item.url} recyclingKey={item.id} cachePolicy="memory-disk" style={{ width: GW, height: GH, backgroundColor: mock.track }}
+                  contentFit={item.kind === 'plan' ? 'contain' : 'cover'} />
               </Pressable>
             )}
-          />
-          <View style={[st.topBar, { top: insets.top + 8 }]}>
-            <IconButton label="Назад" glass onPress={() => router.back()}><ChevronLeft color={colors.ink} size={26} strokeWidth={1.75} /></IconButton>
-            <View style={{ flex: 1 }} />
-            <IconButton label="Поделиться" glass onPress={share}><ShareIcon color={colors.ink} size={22} strokeWidth={1.75} /></IconButton>
-            <IconButton label="В избранное" glass onPress={fav.toggle} style={{ marginLeft: 12 }}>
-              <Heart color={fav.active ? colors.ember : colors.ink} fill={fav.active ? colors.ember : 'transparent'} size={22} strokeWidth={1.75} />
-            </IconButton>
-          </View>
-          <View style={st.galleryBottom}>
-            {hasVideo ? <Pressable onPress={() => openGallery(0)} style={st.pill}><Play size={16} color={colors.ink} /><T v="bodySm" weight={600} color={colors.ink} style={{ marginLeft: 6 }}>Видео</T></Pressable> : null}
-            {planIdx >= 0 ? <Pressable onPress={() => openGallery(planIdx)} style={st.pill}><T v="bodySm" weight={600} color={colors.ink}>Планировка</T></Pressable> : null}
-            <View style={{ flex: 1 }} />
-            <View style={[st.pill, { backgroundColor: colors.carbon }]}><T v="bodySm" weight={600} color={colors.paper} style={tabular}>{page + 1} / {media.length}</T></View>
-          </View>
+            ListEmptyComponent={<View style={{ width: GW, height: GH, justifyContent: 'center', alignItems: 'center' }}><T v="bodySm">Нет фотографий</T></View>} />
+          {media.length ? <Pressable accessibilityRole="button" accessibilityLabel="Развернуть фото"
+            onPress={() => openGallery(l.media.findIndex((item: any) => item.id === media[page]?.id))} style={st.expand}>
+            <Maximize size={23} color={colors.paper} />
+          </Pressable> : null}
+          {hasVideo ? <Pressable accessibilityRole="button" onPress={() => openGallery(videoIndex)} style={st.reviewPill}>
+            <Play size={14} color={colors.paper} /><T v="caption" color={colors.paper}>Посмотреть обзор</T>
+          </Pressable> : null}
         </View>
+        {media.length > 1 ? <View style={st.dots}>
+          {media.slice(0, 6).map((item: any, index: number) =>
+            <View key={item.id} style={[st.dot, Math.min(page, 5) === index && { backgroundColor: mock.accent }]} />)}
+        </View> : null}
 
-        <View style={{ padding: 16 }}>
-          {/* Цена */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 8 }}>
-            <T v="display" style={[tabular, { fontSize: 40, lineHeight: 46, flex: 1 }]}>{money(l.price, l.currency)}</T>
-            {l.price_dropped ? <View style={{ marginTop: 8 }}><Tag label="Цена снижена" tone="success" /></View> : null}
+        <View style={{ paddingHorizontal: 24, paddingTop: 11 }}>
+          <View style={st.address}>
+            <MapPin color={mock.muted} size={14} />
+            <T v="caption" numberOfLines={1} style={{ flex: 1 }}>{[l.complex?.name, l.address, l.district_name].filter(Boolean).join(', ') || l.title}</T>
           </View>
-          <T v="body" color={colors.graphite} style={tabular}>
-            {[l.price_m2_usd && l.deal_type === 'SALE' ? `${num(l.price_m2_usd)} $ за м²` : null, l.deal_type === 'RENT' ? 'в месяц' : null, priceKgs].filter(Boolean).join(' · ')}
-            {l.bargain ? ' · торг' : ''}
-          </T>
-          <T v="heading" weight={400} style={{ marginTop: 16, fontSize: 22 }}>{l.title}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
-            <MapPin color={colors.graphite} size={18} strokeWidth={1.75} />
-            <T v="body" color={colors.graphite} style={{ marginLeft: 6, flex: 1 }}>{[l.district_name ? `${l.district_name} р-н` : null, l.address].filter(Boolean).join(', ')}</T>
-          </View>
-
-          {/* Мини-карта: точка объекта (при скрытом адресе — округлённая) */}
-          {l.lat && l.lng ? (
-            <Pressable onPress={() => Linking.openURL(`https://maps.apple.com/?ll=${l.lat},${l.lng}&q=${encodeURIComponent(l.address || l.title)}`)} style={{ height: 150, borderRadius: radius.card, overflow: 'hidden', marginTop: 16, backgroundColor: colors.fog }} accessibilityLabel="Открыть на карте">
-              <MapView pointerEvents="none" style={{ flex: 1 }} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}
-                initialRegion={{ latitude: l.lat, longitude: l.lng, latitudeDelta: 0.01, longitudeDelta: 0.01 }}>
-                <Marker coordinate={{ latitude: l.lat, longitude: l.lng }} pinColor={colors.ember} />
-              </MapView>
+          <View style={st.summary}>
+            <T v="heading" style={tabular}>{money(l.price, l.currency)}</T>
+            <T v="caption" numberOfLines={1} style={st.params}>{params(l) || l.title}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel={fav.active ? 'Убрать из избранного' : 'Сохранить в избранное'}
+              onPress={fav.toggle} style={st.topIcon}>
+              <Bookmark size={17} color={mock.accent} fill={fav.active ? mock.accent : 'transparent'} />
             </Pressable>
-          ) : null}
-
-          {/* Ключевые параметры */}
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-            {l.key_params.map((p: any) => (
-              <View key={p.label} style={st.param}>
-                <T v="heading" style={tabular} numberOfLines={1} adjustsFontSizeToFit>{p.value}</T>
-                <T v="bodySm">{p.label}</T>
-              </View>
-            ))}
           </View>
-
-          {l.complex ? (
-            <Pressable onPress={() => router.push(`/complex/${l.complex.id}`)} style={[st.card, { marginTop: 16, flexDirection: 'row', alignItems: 'center' }]}>
-              <T v="body" weight={500} style={{ flex: 1 }}>{l.complex.name}</T>
-              <ChevronRight color={colors.steel} size={20} />
-            </Pressable>
+          {priceKgs ? <T v="caption" style={tabular}>{priceKgs}{l.deal_type === 'RENT' ? ' в месяц' : ''}</T> : null}
+          {l.description ? <>
+            <T v="bodySm" style={{ marginTop: 8 }} numberOfLines={descOpen ? undefined : 4}>{l.description}</T>
+            {l.description.length > 160 ? <MockButton title={descOpen ? 'Свернуть' : 'Читать полностью'} style={{ marginTop: 7 }}
+              onPress={() => setDescOpen(!descOpen)} /> : null}
+          </> : null}
+          <View style={st.tags}>
+            <T v="caption" color="#2B6EB5" style={[st.tag, { backgroundColor: '#DFECF9' }]}>{l.author.type_label || l.author.subtitle}</T>
+            {l.price_dropped ? <T v="caption" color={colors.success} style={[st.tag, { backgroundColor: colors.successTint }]}>Цена снижена</T> : null}
+            {l.author.verified ? <T v="caption" color={mock.accent} style={[st.tag, { backgroundColor: mock.tint }]}>Проверено</T> : null}
+            {planIdx >= 0 ? <MockButton title="Планировка" onPress={() => openGallery(l.media.findIndex((item: any) => item.id === media[planIdx].id))} /> : null}
+          </View>
+          {l.lat != null && l.lng != null ? (
+            <>
+              <View style={mockLine} />
+              <T v="subheading" weight={600} style={{ marginBottom: 12 }}>Ключевые места</T>
+              <Pressable accessibilityRole="button" accessibilityLabel="Открыть на карте" onPress={openMap} style={st.map}>
+                <MapView pointerEvents="none" style={StyleSheet.absoluteFill} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}
+                  initialRegion={{ latitude: l.lat, longitude: l.lng, latitudeDelta: 0.01, longitudeDelta: 0.01 }}>
+                  {l.location_approximate ? (
+                    <Circle center={{ latitude: l.lat, longitude: l.lng }} radius={110} strokeWidth={2} strokeColor={mock.accent} fillColor="#E9893640" />
+                  ) : <Marker coordinate={{ latitude: l.lat, longitude: l.lng }} pinColor={mock.accent} />}
+                </MapView>
+                <T v="bodySm" weight={600} color={colors.ink} style={st.mapAddress}>
+                  {l.location_approximate ? [l.city_name, l.district_name, 'Примерное расположение'].filter(Boolean).join(', ') :
+                    [l.city_name, l.district_name, l.address].filter(Boolean).join(', ')}
+                </T>
+              </Pressable>
+              <MockButton title="Посмотреть на карте" icon={ArrowUpRight} onPress={openMap} style={{ marginTop: 9 }} />
+            </>
           ) : null}
+          <View style={mockLine} />
+          <T v="subheading" weight={600} style={{ marginBottom: 4 }}>Общая информация</T>
+          {l.characteristics.map((item: any) => (
+            <View key={item.code} style={st.characteristic}>
+              <T v="bodySm" style={{ flex: 1 }}>{item.label}</T>
+              <T v="bodySm" color={colors.ink} style={{ maxWidth: '52%', textAlign: 'right' }}>{item.value}</T>
+            </View>
+          ))}
+          {l.deal_type === 'SALE' ? <PurchaseOptions onDragChange={setDraggingSlider} price={l.price} currency={l.currency} bargain={!!l.bargain}
+            priceKgs={Number(l.price_kgs) || (l.currency === 'KGS' ? Number(l.price) : 0)} /> : null}
+          {hasVideo ? <>
+            <T v="subheading" weight={600} style={{ marginBottom: 10 }}>Видеообзор</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Смотреть видеообзор" style={st.review}
+              onPress={() => openGallery(videoIndex)}>
+              {l.media[videoIndex].poster || media[0]?.url ? <Image source={l.media[videoIndex].poster || media[0].url} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrimSoft }]} />
+              <T v="bodySm" color={colors.paper}>Обзор объекта</T>
+              <Play size={24} color={colors.paper} />
+            </Pressable>
+          </> : null}
+          {l.complex ? <MockButton title={l.complex.name} onPress={() => router.push(`/complex/${l.complex.id}`)} style={{ marginTop: 15 }} /> : null}
 
           {/* Автор */}
           <Pressable
@@ -147,10 +194,20 @@ export default function ListingScreen() {
                 {l.author.verified ? <BadgeCheck color={colors.ember} size={20} style={{ marginLeft: 6 }} /> : null}
               </View>
               <T v="body" color={colors.graphite} numberOfLines={1}>{l.author.subtitle}</T>
-              <T v="caption">На Кирпичах с {date(l.author.since, true)}{l.author.rating ? ` · ★ ${l.author.rating} (${l.author.reviews_count})` : ''}</T>
+              <T v="caption">На Кирпичах с {date(l.author.since, true)}</T>
+              {l.author.rating ? <View style={st.address}>
+                <Star size={12} color={mock.accent} />
+                <T v="caption">{l.author.rating} ({l.author.reviews_count})</T>
+              </View> : null}
             </View>
             {l.author.pro_id ? <ChevronRight color={colors.steel} size={22} /> : null}
           </Pressable>
+
+          {l.author.coauthors?.length ? <T v="bodySm" style={{ marginTop: 10 }}>Соавторы · {l.author.coauthors.join(', ')}</T> : null}
+
+          {!l.is_own && l.channels?.some((channel: string) => ['whatsapp', 'telegram'].includes(channel)) ?
+            <Button title="WhatsApp и Telegram" variant="ghost" onPress={() =>
+              requireAuth(() => setContact('message'), 'Войдите, чтобы связаться с автором')} /> : null}
 
           {/* Аналитика объекта — тизер */}
           {!l.is_own ? (
@@ -168,24 +225,12 @@ export default function ListingScreen() {
                   </View>
                 ))}
               </View>
-              <T v="bodySm" weight={500} color={colors.ink} style={{ marginTop: 12 }}>{l.has_report ? 'Открыть отчёт →' : 'Узнать аналитику →'}</T>
+              <View style={[st.address, { marginTop: 12 }]}>
+                <T v="bodySm" weight={500} color={colors.ink}>{l.has_report ? 'Открыть отчёт' : 'Узнать аналитику'}</T>
+                <ArrowRight size={15} color={colors.ink} />
+              </View>
             </Pressable>
           ) : null}
-
-          {/* Описание */}
-          {l.description ? (
-            <View style={{ marginTop: 28 }}>
-              <T v="heading">Описание</T>
-              <T v="body" style={{ marginTop: 8 }} numberOfLines={descOpen ? undefined : 5}>{l.description}</T>
-              {l.description.length > 220 ? <Button title={descOpen ? 'Свернуть' : 'Читать полностью'} variant="ghost" onPress={() => setDescOpen(!descOpen)} style={{ alignSelf: 'flex-start' }} /> : null}
-            </View>
-          ) : null}
-
-          {/* Характеристики */}
-          <View style={{ marginTop: 24 }}>
-            <T v="heading" style={{ marginBottom: 4 }}>Характеристики</T>
-            {l.characteristics.map((c: any) => <KV key={c.code} label={c.label} value={c.value} />)}
-          </View>
 
           {/* Динамика цены */}
           {history.data?.length ? (
@@ -203,15 +248,11 @@ export default function ListingScreen() {
           {/* Похожие */}
           {similar.data?.length ? (
             <View style={{ marginTop: 32 }}>
-              <T v="title" style={{ marginBottom: 16 }}>Похожие объекты</T>
-              <FlatList
-                data={similar.data}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(i: any) => i.id}
-                contentContainerStyle={{ gap: 16 }}
-                renderItem={({ item }) => <ListingCard item={item} width={W * 0.72} onPress={() => router.push(`/listing/${item.id}`)} />}
-              />
+              <T v="title" style={{ marginBottom: 12 }}>Другие варианты</T>
+              <View style={{ gap: 18 }}>
+                {similar.data.map((item: any) => <ListingCard key={item.id} item={item} width={GW} mockup
+                  onPress={() => router.push(`/listing/${item.id}`)} />)}
+              </View>
             </View>
           ) : null}
 
@@ -232,7 +273,7 @@ export default function ListingScreen() {
           </>
         ) : (
           <>
-            <Button title="Написать" variant="secondary" icon={<MessageSquare color={colors.ink} size={22} strokeWidth={1.5} />} style={{ flex: 1 }} onPress={() => requireAuth(() => setContact('message'), 'Войдите, чтобы связаться с автором')} />
+            <Button title="Написать" variant="secondary" icon={<MessageSquare color={colors.ink} size={22} strokeWidth={1.5} />} style={{ flex: 1 }} loading={openingChat} onPress={openChat} />
             <Button title="Позвонить" icon={<Phone color={colors.paper} size={22} strokeWidth={1.75} />} style={{ flex: 1.3 }} onPress={() => requireAuth(() => setContact('call'), 'Войдите, чтобы увидеть номер')} />
           </>
         )}
@@ -245,10 +286,22 @@ export default function ListingScreen() {
 }
 
 const st = StyleSheet.create({
-  topBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center' },
-  galleryBottom: { position: 'absolute', bottom: 16, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.card, height: 36, paddingHorizontal: 12 },
-  param: { flex: 1, backgroundColor: colors.fog, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 12 },
+  topBar: { marginHorizontal: 24, height: 43, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topIcon: { borderWidth: StyleSheet.hairlineWidth, borderColor: mock.line, width: 31, height: 31, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  gallery: { width: GW, height: GH, marginTop: 12, marginHorizontal: 24, borderRadius: 11, overflow: 'hidden', backgroundColor: mock.track },
+  expand: { position: 'absolute', top: 12, right: 12, padding: 5, borderRadius: 7, backgroundColor: colors.scrimSoft },
+  reviewPill: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 15, backgroundColor: '#335E88DF' },
+  dots: { alignSelf: 'center', borderRadius: 12, backgroundColor: '#D9D7D4', flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 5, gap: 4, marginTop: 10 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.paper },
+  address: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  params: { flex: 1, paddingLeft: 7, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: mock.line },
+  tags: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7, marginTop: 12 },
+  tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 13 },
+  map: { height: 198, borderRadius: 14, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: mock.track },
+  mapAddress: { margin: 9, padding: 8, borderRadius: 7, backgroundColor: colors.glass, alignSelf: 'flex-start' },
+  characteristic: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 5 },
+  review: { height: 175, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.carbon, padding: 13, justifyContent: 'space-between' },
   card: { borderWidth: 1, borderColor: colors.mist, borderRadius: 20, padding: 16 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.fog },
 });

@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { api, del, get, patch, post } from '@/api/client';
+import { ArtTile, Panel } from '@/components/MockKit';
 import { Button, Checkbox, Chip, Header, Input, KV, Loader, ProgressSteps, Screen, T, toast } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { useDict, useDistricts } from '@/lib/hooks';
@@ -14,6 +15,12 @@ import { colors, radius } from '@/theme/tokens';
 
 const SPEC = [['SALE', 'Продажа'], ['RENT', 'Аренда'], ['NEW_BUILDING', 'Новостройки'], ['COMMERCIAL', 'Коммерция']];
 const TYPE: Record<string, string> = { REALTOR: 'Риелтор', AGENCY: 'Агентство', COMPANY: 'Риелторская компания', DEVELOPER: 'Застройщик' };
+const FALLBACK_DOC_TYPES = [
+  { code: 'passport', name: 'Паспорт' },
+  { code: 'certificate', name: 'Свидетельство ИП / регистрация' },
+  { code: 'license', name: 'Договор / доверенность' },
+  { code: 'other', name: 'Другое' },
+];
 
 /** ROLE-02 (анкета), ROLE-03 (документы), ROLE-04 (проверка и отправка). */
 export default function RoleWizard() {
@@ -83,10 +90,13 @@ export default function RoleWizard() {
       <ProgressSteps step={step} total={3} />
       <View style={{ height: 24 }} />
       {v.status === 'NEEDS_INFO' && v.decision_comment ? (
-        <View style={{ backgroundColor: colors.warningTint, borderRadius: radius.card, padding: 12, marginBottom: 16 }}>
-          <T v="bodySm" weight={600} color={colors.warning}>Комментарий модератора</T>
-          <T v="bodySm" color={colors.warning}>{v.decision_comment}</T>
-        </View>
+        <Panel style={{ flexDirection: 'row', gap: 12, padding: 12, marginBottom: 16, backgroundColor: colors.emberTint, shadowOpacity: 0, elevation: 0 }}>
+          <ArtTile name="folders" size={48} style={{ backgroundColor: colors.paper }} />
+          <View style={{ flex: 1 }}>
+            <T v="bodySm" weight={600} color={colors.ink}>Комментарий модератора</T>
+            <T v="bodySm" color={colors.muted}>{v.decision_comment}</T>
+          </View>
+        </Panel>
       ) : null}
 
       {step === 1 ? (
@@ -122,19 +132,22 @@ export default function RoleWizard() {
 
       {step === 2 ? (
         <>
-          <T v="body" color={colors.graphite} style={{ marginBottom: 16 }}>Документы видят только сотрудники проверки. Они хранятся в закрытом хранилище.</T>
-          {(docTypes.data || []).map((d: any) => <Button key={d.code} title={`Загрузить: ${d.name}`} variant="secondary" style={{ marginBottom: 8 }} onPress={() => upload(d.code)} />)}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <ArtTile name="folders" size={56} />
+            <T v="bodySm" color={colors.muted} style={{ flex: 1 }}>Документы видят только сотрудники проверки. Они хранятся в закрытом хранилище.</T>
+          </View>
+          {(docTypes.data?.length ? docTypes.data : FALLBACK_DOC_TYPES).map((d: any) => <Button key={d.code} title={`Загрузить: ${d.name}`} variant="secondary" style={{ marginBottom: 8 }} onPress={() => upload(d.code)} />)}
           {q.data.documents.map((d: any) => (
-            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.fog }}>
-              <FileText color={colors.ink} size={20} />
+            <Panel key={d.id} style={{ flexDirection: 'row', alignItems: 'center', padding: 12, marginTop: 8 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.emberTint, alignItems: 'center', justifyContent: 'center' }}><FileText color={colors.ember} size={18} /></View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <T v="body" numberOfLines={1}>{d.name}</T>
-                <T v="caption">{(docTypes.data || []).find((x: any) => x.code === d.kind)?.name || d.kind}</T>
+                <T v="caption" color={colors.muted}>{(docTypes.data?.length ? docTypes.data : FALLBACK_DOC_TYPES).find((x: any) => x.code === d.kind)?.name || d.kind}</T>
               </View>
               <Pressable onPress={async () => { await del(`/roles/applications/${id}/documents/${d.id}/`, undefined, { b2c: true }); q.refetch(); }} hitSlop={8}>
                 <Trash2 color={colors.danger} size={18} />
               </Pressable>
-            </View>
+            </Panel>
           ))}
         </>
       ) : null}

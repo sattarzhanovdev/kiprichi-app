@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
-import { BadgeCheck, Heart } from 'lucide-react-native';
+import { Star, BadgeCheck, Heart } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Dimensions, View } from 'react-native';
 
-import { del, post } from '@/api/client';
-import { get } from '@/api/client';
+import { del, get, post } from '@/api/client';
 import { ComplaintSheet } from '@/components/ListingSheets';
 import { ListingCard } from '@/components/ListingCard';
 import { Avatar, Button, Header, IconButton, Loader, Screen, T, Tag, toast } from '@/components/ui';
@@ -53,9 +52,12 @@ export default function ProProfile() {
         <T v="body" color={colors.graphite}>{p.type_label}{p.organization ? ` · ${p.organization}` : ''}</T>
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
-        {[[`★ ${p.rating}`, `${p.reviews_count} отзывов`], [String(p.experience_years), 'лет опыта'], [String(p.listings_count), 'объектов']].map(([v, l]) => (
+        {[[String(p.rating), `${p.reviews_count} отзывов`], [String(p.experience_years), 'лет опыта'], [String(p.listings_count), 'объектов']].map(([v, l], index) => (
           <View key={l} style={{ flex: 1, backgroundColor: colors.fog, borderRadius: radius.card, padding: 12 }}>
-            <T v="heading">{v}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {index === 0 ? <Star size={17} color={colors.ember} /> : null}
+              <T v="heading">{v}</T>
+            </View>
             <T v="caption">{l}</T>
           </View>
         ))}

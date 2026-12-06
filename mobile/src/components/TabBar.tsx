@@ -1,22 +1,23 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { mock } from '@/components/Mockup';
 import { colors } from '@/theme/tokens';
 
 import { T } from './ui';
 
-/** TabBar (ТЗ 6.4): 5 табов, иконка 24 + подпись 10/600, активный ember, бейджи-счётчики. */
+/** TabBar (ТЗ 6.4) в стиле макета: активный таб — иконка в тёплой пилюле, бейджи-счётчики. */
 export function TabBar({ state, descriptors, navigation, emitter, navigateToTab, dark }: any) {
   const insets = useSafeAreaInsets();
   const routeDark = dark ?? state.routes[state.index].name === 'reels';
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: routeDark ? colors.abyss : colors.paper, borderTopWidth: 1, borderTopColor: routeDark ? colors.carbon : colors.fog, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8 }}>
+    <View style={{ flexDirection: 'row', borderTopLeftRadius: routeDark ? 0 : 22, borderTopRightRadius: routeDark ? 0 : 22, backgroundColor: routeDark ? colors.abyss : colors.paper, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: routeDark ? colors.carbon : mock.line, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8 }}>
       {state.routes.map((route: any, index: number) => {
         const { options } = descriptors[route.key];
         if ((options as any).href === null) return null;
         const focused = state.index === index;
-        const color = focused ? colors.ember : colors.steel;
+        const color = focused ? mock.accent : routeDark ? colors.steel : mock.muted;
         const badge = options.tabBarBadge;
         return (
           <Pressable
@@ -34,10 +35,10 @@ export function TabBar({ state, descriptors, navigation, emitter, navigateToTab,
             }}
             style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 2 }}
           >
-            <View>
-              {options.tabBarIcon?.({ focused, color, size: 24 })}
+            <View style={{ width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? (routeDark ? colors.carbon : mock.tint) : 'transparent' }}>
+              {options.tabBarIcon?.({ focused, color, size: 22 })}
               {badge ? (
-                <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.ember, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                <View style={{ position: 'absolute', top: -5, right: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: mock.accent, borderWidth: 1.5, borderColor: colors.paper, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
                   <T v="micro" color={colors.paper}>{String(badge)}</T>
                 </View>
               ) : null}

@@ -1,15 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Briefcase, Check, Plus, User } from 'lucide-react-native';
+import { ArrowUpRight, Check, Plus } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { get, post } from '@/api/client';
 import { track } from '@/lib/analytics';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 
-import { Button, Sheet, T, Tag, toast } from './ui';
+import { ArtName, ArtTile, Chip } from './MockKit';
+import { mock } from './Mockup';
+import { Button, Sheet, T, toast } from './ui';
 
 /** AUTH-10: гостевой барьер «Войдите, чтобы продолжить». */
 export function AuthBarrier() {
@@ -49,7 +51,7 @@ export function CabinetSwitcher() {
       toast(e.message);
       return;
     }
-    await setCabinet({ key: c.key, kind: c.kind, workspaceId: c.workspace_id, title: c.title });
+    await setCabinet({ key: c.key, kind: c.kind, workspaceId: c.workspace_id, title: c.title, orgType: c.org_type });
     track('cabinet_switch', c.key);
     qc.clear();
     setOpen(false);
@@ -57,28 +59,48 @@ export function CabinetSwitcher() {
   };
   return (
     <Sheet visible={open} onClose={() => setOpen(false)} title="Кабинеты">
-      {(q.data?.cabinets || []).map((c: any) => {
-        const active = c.key === cabinet.key;
-        return (
-          <Pressable key={c.key} onPress={() => choose(c)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.fog, alignItems: 'center', justifyContent: 'center' }}>
-              {c.kind === 'b2c' ? <User color={colors.ink} size={22} strokeWidth={1.5} /> : <Briefcase color={colors.ink} size={22} strokeWidth={1.5} />}
-            </View>
-            <View style={{ flex: 1 }}>
-              <T v="subheading">{c.title}</T>
-              <T v="bodySm">{c.subtitle}</T>
-            </View>
-            {c.kind === 'b2b' && c.status !== 'APPROVED' ? <Tag label="На проверке" tone="warning" /> : null}
-            {active ? <Check color={colors.ember} size={22} /> : null}
-          </Pressable>
-        );
-      })}
-      <Pressable onPress={() => { setOpen(false); router.push('/role'); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.mist, alignItems: 'center', justifyContent: 'center' }}>
-          <Plus color={colors.ink} size={22} strokeWidth={1.5} />
-        </View>
-        <T v="subheading">Подключить профессиональную роль</T>
-      </Pressable>
+      <T v="caption" color={mock.muted} style={{ marginTop: -10, marginBottom: 12 }}>Каждая роль — свой набор экранов</T>
+      <View style={{ gap: 8 }}>
+        {(q.data?.cabinets || []).map((c: any) => {
+          const active = c.key === cabinet.key;
+          const pending = c.kind === 'b2b' && c.status !== 'APPROVED';
+          return (
+            <Pressable key={c.key} onPress={() => choose(c)} accessibilityRole="button" accessibilityState={{ selected: active }}
+              style={({ pressed }) => [sheet.row, active && sheet.active, pressed && { opacity: 0.7 }]}>
+              <ArtTile name={c.kind === 'b2c' ? 'house' : cabinetArt[c.org_type as string] ?? 'man'} size={54}
+                style={{ backgroundColor: colors.paper }} />
+              <View style={{ flex: 1 }}>
+                <T v="body" weight={600} color={colors.ink} numberOfLines={1}>{c.title}</T>
+                <T v="caption" color={mock.muted} numberOfLines={1}>{c.subtitle}</T>
+                {pending ? <View style={{ marginTop: 4 }}><Chip label="На проверке" t="accent" /></View> : null}
+              </View>
+              <View style={[sheet.radio, active && { backgroundColor: mock.accent, borderColor: mock.accent }]}>
+                {active ? <Check color={colors.paper} size={14} strokeWidth={3} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+        <Pressable onPress={() => { setOpen(false); router.push('/role'); }} accessibilityRole="button"
+          style={({ pressed }) => [sheet.row, sheet.add, pressed && { opacity: 0.7 }]}>
+          <View style={sheet.plus}><Plus color={mock.accent} size={22} strokeWidth={1.7} /></View>
+          <View style={{ flex: 1 }}>
+            <T v="body" weight={600} color={colors.ink}>Подключить роль</T>
+            <T v="caption" color={mock.muted}>Риелтор, агентство, компания или застройщик</T>
+          </View>
+          <ArrowUpRight size={16} color={mock.muted} />
+        </Pressable>
+      </View>
     </Sheet>
   );
 }
+
+const cabinetArt: Record<string, ArtName> = { AGENCY: 'office', COMPANY: 'terrace', DEVELOPER: 'building' };
+
+const sheet = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: 16,
+    backgroundColor: mock.paper, borderWidth: 1, borderColor: mock.paper },
+  active: { borderColor: mock.accent, backgroundColor: '#FBF1E8' },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.2, borderColor: mock.line, alignItems: 'center', justifyContent: 'center' },
+  add: { backgroundColor: 'transparent', borderColor: mock.line, borderStyle: 'dashed' },
+  plus: { width: 54, height: 54, borderRadius: 11, backgroundColor: mock.tint, alignItems: 'center', justifyContent: 'center' },
+});

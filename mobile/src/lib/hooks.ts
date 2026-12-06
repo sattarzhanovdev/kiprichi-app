@@ -36,6 +36,7 @@ export function useFavorite(listingId: string, initial: boolean) {
     },
     onSuccess: (_d, next) => {
       qc.invalidateQueries({ queryKey: ['favorites'] });
+      qc.invalidateQueries({ queryKey: ['reels'] });
       if (next) track('favorite_add', listingId);
     },
   });

@@ -1,65 +1,85 @@
+import { ArrowUpRight } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Gift, Play, Search } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
 import React, { useRef, useState } from 'react';
-import { Dimensions, FlatList, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
-import { Button, T } from '@/components/ui';
+import { mock, MockButton, MockIllustration } from '@/components/Mockup';
+import { T } from '@/components/ui';
 import { colors } from '@/theme/tokens';
 
-const W = Dimensions.get('window').width;
-const ICONS: Record<string, any> = { search: Search, play: Play, gift: Gift };
-const FALLBACK = [
-  { code: 'a', title: 'Тысячи объектов в одном месте', body: 'Квартиры, дома и новостройки', payload: { icon: 'search' } },
-  { code: 'b', title: 'Смотрите квартиры в Reels', body: 'Короткие видео от риелторов', payload: { icon: 'play' } },
-  { code: 'c', title: 'Получайте «кирпичи»', body: 'Бонусы за действия', payload: { icon: 'gift' } },
+const fallback = [
+  { title: 'Найдите недвижимость для себя', body: 'Квартиры, дома и новостройки Кыргызстана.' },
+  { title: 'Посмотрите объект ближе', body: 'Смотрите видеообзоры и задавайте вопросы продавцам.' },
 ];
 
-/** AUTH-02: онбординг, 3 слайда из контент-конфигурации. */
+/** Фотослайды и экран входа из старых макетов. */
 export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [i, setI] = useState(0);
-  const ref = useRef<FlatList>(null);
-  const q = useQuery({ queryKey: ['onboarding'], queryFn: () => get('/content/onboarding/') });
-  const slides = q.data?.length ? q.data : FALLBACK;
-  const next = () => (i < slides.length - 1 ? ref.current?.scrollToIndex({ index: i + 1 }) : router.replace('/city'));
+  const { width, height } = useWindowDimensions();
+  const [page, setPage] = useState(0);
+  const carousel = useRef<FlatList<number>>(null);
+  const content = useQuery({
+    queryKey: ['onboarding'],
+    queryFn: () => get<{ title: string; body: string }[]>('/content/onboarding/'),
+  });
+  const selectCity = (login = false) => router.replace({ pathname: '/city', params: login ? { login: '1' } : {} });
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
-      <View style={{ alignItems: 'flex-end', paddingHorizontal: 16, height: 44, justifyContent: 'center' }}>
-        <Button title="Пропустить" variant="ghost" onPress={() => router.replace('/city')} />
-      </View>
-      <FlatList
-        ref={ref}
-        data={slides}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={(s: any) => s.code}
-        onMomentumScrollEnd={(e) => setI(Math.round(e.nativeEvent.contentOffset.x / W))}
-        renderItem={({ item }: any) => {
-          const Icon = ICONS[item.payload?.icon] || Search;
-          return (
-            <View style={{ width: W, padding: 24, justifyContent: 'center' }}>
-              <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: colors.fog, alignItems: 'center', justifyContent: 'center', marginBottom: 32 }}>
-                <Icon color={colors.ember} size={44} strokeWidth={1.5} />
+    <View style={styles.screen}>
+      <StatusBar style={page === 2 ? 'dark' : 'light'} />
+      <FlatList ref={carousel} data={[0, 1, 2]} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+        keyExtractor={String} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / width))}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        renderItem={({ item }) => {
+          const slide = content.data?.[item] ?? fallback[item];
+          return item === 2 ? (
+            <View style={{ width, minHeight: height, paddingTop: insets.top + 23 }}>
+              <MockIllustration asset="homes" crop={[0, 62, 365, 337]} style={{ height: width * 0.91 }} />
+              <View style={styles.welcomeCopy}>
+                <T v="title" center>Добро пожаловать!</T>
+                <T v="bodySm" center style={{ marginTop: 5 }}>Найдите подходящее жильё и свяжитесь с автором объявления.</T>
+                <MockButton title="Зарегистрироваться" icon={ArrowUpRight} onPress={() => selectCity(true)} style={{ alignSelf: 'center', marginTop: 24 }} />
+                <Pressable accessibilityRole="button" onPress={() => selectCity(true)} style={styles.login}>
+                  <T v="bodySm" color={mock.accent} weight={600}>Войти</T>
+                </Pressable>
               </View>
-              <T v="display">{item.title}</T>
-              <T v="body" color={colors.graphite} style={{ marginTop: 12 }}>{item.body}</T>
+            </View>
+          ) : (
+            <View style={[styles.slide, { width, height, paddingBottom: insets.bottom + 48 }]}>
+              <MockIllustration asset={item ? 'garden' : 'interior'} crop={[0, 36, 365, 509]}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: width * 509 / 365 }} />
+              <LinearGradient colors={['#00000016', '#17171400', '#15191E']} locations={[0, 0.44, 1]}
+                style={[StyleSheet.absoluteFill, { height: width * 509 / 365 }]} />
+              <T v="title" color={colors.paper} style={styles.title}>{slide.title}</T>
+              <T v="bodySm" color={colors.paper} style={{ marginTop: 9 }}>{slide.body}</T>
+              <MockButton title="Далее" icon={ArrowUpRight} light onPress={() => carousel.current?.scrollToIndex({ index: item + 1 })}
+                style={{ marginTop: 14 }} />
             </View>
           );
-        }}
-      />
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 24, marginBottom: 24 }}>
-        {slides.map((_: any, k: number) => (
-          <View key={k} style={{ height: 4, flex: k === i ? 2 : 1, borderRadius: 2, backgroundColor: k === i ? colors.ember : colors.fog }} />
-        ))}
-      </View>
-      <View style={{ paddingHorizontal: 16 }}>
-        <Button title={i < slides.length - 1 ? 'Далее' : 'Начать'} onPress={next} />
-      </View>
+        }} />
+      <Pressable accessibilityRole="button" onPress={() => selectCity()} style={[styles.skip, { top: insets.top + 7 }]}>
+        <T v="caption" color={page === 2 ? mock.muted : colors.paper}>Пропустить</T>
+      </Pressable>
+      {page !== 2 ? <View style={[styles.dots, { bottom: insets.bottom + 12 }]}>
+        {[0, 1, 2].map((index) => <View key={index} style={[styles.dot, index === page && { backgroundColor: mock.accent }]} />)}
+      </View> : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.paper },
+  slide: { justifyContent: 'flex-end', paddingHorizontal: 22, backgroundColor: colors.carbon },
+  title: { fontSize: 23, lineHeight: 27 },
+  welcomeCopy: { paddingHorizontal: 24, paddingTop: 28 },
+  login: { alignSelf: 'center', padding: 12 },
+  skip: { position: 'absolute', right: 14, padding: 10 },
+  dots: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', gap: 5, backgroundColor: '#FFFFFF44', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.paper },
+});

@@ -4,10 +4,13 @@ import React, { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { get, idem, post } from '@/api/client';
-import { Button, EmptyState, Header, Loader, Screen, Sheet, T, tabular, toast } from '@/components/ui';
+import { ArtEmpty, ArtName, ArtTile, Chip, Panel } from '@/components/MockKit';
+import { Button, Header, Loader, Screen, Sheet, T, tabular, toast } from '@/components/ui';
 import { money, num } from '@/lib/format';
 import { track } from '@/lib/analytics';
 import { colors, radius } from '@/theme/tokens';
+
+const SHOP_ART: Record<string, ArtName> = { raise: 'building', highlight: 'villa', analytics_report: 'plans', slot: 'blocks' };
 
 /** BON-04: каталог вознаграждений + BON-07: подтверждение списания (идемпотентно — двойное нажатие не спишет дважды). */
 export default function Shop() {
@@ -33,17 +36,18 @@ export default function Shop() {
   };
   const listings = (mine.data?.results || []).filter((p: any) => p.listing?.status === 'PUBLISHED');
   return (
-    <Screen header={<Header title="Потратить кирпичи" subtitle={bal.data ? `Баланс: ${num(bal.data.balance)}` : undefined} />}>
+    <Screen contentStyle={{ paddingHorizontal: 20 }} header={<Header title="Потратить кирпичи" subtitle={bal.data ? `Баланс: ${num(bal.data.balance)}` : undefined} />}>
       {(items.data || []).map((i: any) => {
         const enough = (bal.data?.balance ?? 0) >= i.cost;
         return (
-          <Pressable key={i.code} onPress={() => open(i)} style={{ borderWidth: 1, borderColor: colors.mist, borderRadius: radius.card, padding: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center' }}>
+          <Panel key={i.code} onPress={() => open(i)} style={{ padding: 10, paddingRight: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <ArtTile name={SHOP_ART[i.kind] || 'bricks'} size={56} />
             <View style={{ flex: 1 }}>
-              <T v="subheading" weight={600}>{i.title}</T>
-              <T v="bodySm">{i.description}</T>
+              <T v="body" weight={600}>{i.title}</T>
+              <T v="caption" color={colors.muted}>{i.description}</T>
             </View>
-            <T v="heading" style={tabular} color={enough ? colors.ink : colors.steel}>{num(i.cost)}</T>
-          </Pressable>
+            <Chip label={num(i.cost)} t={enough ? 'accent' : 'muted'} />
+          </Panel>
         );
       })}
       <Sheet visible={!!item} onClose={() => setItem(null)} title="Подтверждение">
@@ -71,12 +75,12 @@ function TargetPicker({ kind, listings, value, onChange }: { kind: string; listi
   const list = kind === 'analytics_report'
     ? (favs.data?.results || []).map((l: any) => ({ id: l.id, title: l.title, price: money(l.price, l.currency), photo: l.photos[0] }))
     : listings.map((p: any) => ({ id: p.listing.id, title: p.title || p.category_name, price: money(p.price, p.currency), photo: p.media[0]?.url }));
-  if (!list.length) return <EmptyState title={kind === 'analytics_report' ? 'В избранном пусто' : 'Нет опубликованных объявлений'} />;
+  if (!list.length) return <ArtEmpty art="house" title={kind === 'analytics_report' ? 'В избранном пусто' : 'Нет опубликованных объявлений'} />;
   return (
     <View style={{ gap: 8, maxHeight: 280 }}>
       {list.map((l: any) => (
-        <Pressable key={l.id} onPress={() => onChange(l.id)} style={{ flexDirection: 'row', alignItems: 'center', padding: 8, borderRadius: radius.card, borderWidth: 1, borderColor: value === l.id ? colors.ember : colors.mist }}>
-          <Image source={{ uri: l.photo }} style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: colors.fog }} />
+        <Pressable key={l.id} onPress={() => onChange(l.id)} style={{ flexDirection: 'row', alignItems: 'center', padding: 8, borderRadius: radius.card, borderWidth: 1, borderColor: value === l.id ? colors.ember : colors.line }}>
+          <Image source={{ uri: l.photo }} style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: colors.warmTile }} />
           <View style={{ marginLeft: 8, flex: 1 }}><T v="bodySm" color={colors.ink} numberOfLines={1}>{l.title}</T><T v="caption">{l.price}</T></View>
         </Pressable>
       ))}

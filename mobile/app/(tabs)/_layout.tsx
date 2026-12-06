@@ -15,7 +15,7 @@ export default function B2CTabs() {
     queryFn: () => get('/me/favorites/', { page_size: 50 }, { b2c: true }).then((r) => r.results.length as number),
     enabled: !!access,
   });
-  const icon = (I: any) => ({ color }: { color: any }) => <I color={color} size={24} strokeWidth={1.75} />;
+  const icon = (I: any) => ({ color }: { color: any }) => <I color={color} size={22} strokeWidth={1.7} />;
   return (
     <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: 'Главная', tabBarIcon: icon(House) }} />

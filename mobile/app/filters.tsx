@@ -1,119 +1,115 @@
+import { Image } from 'expo-image';
+import { ArrowLeft } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
-import { Button, Checkbox, Chip, Header, IconButton, Input, Row, Screen, Segmented, T } from '@/components/ui';
+import { MockCriteria, mockLine } from '@/components/MockCriteria';
+import { mock, MockButton } from '@/components/Mockup';
+import { Button, Checkbox, Chip, Input, Row, Screen, Segmented, T } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { useCategories, useCategoryForm, useDistricts } from '@/lib/hooks';
 import { Filters, toQuery, useSearch } from '@/stores/search';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 
-function toggle(arr: string[] | undefined, v: string) {
-  const a = arr || [];
-  return a.includes(v) ? a.filter((x) => x !== v) : [...a, v];
+function toggle(values: string[] | undefined, value: string) {
+  return values?.includes(value) ? values.filter((item) => item !== value) : [...(values || []), value];
 }
 
-/** C-03: фильтры. Enum-фильтры строятся из схемы категории (8.3). Счётчик — /catalog/listings/count/. */
 export default function FiltersScreen() {
   const router = useRouter();
+  const [draggingSlider, setDraggingSlider] = useState(false);
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const insets = useSafeAreaInsets();
   const store = useSearch();
   const { cityId } = useSession();
-  const [f, setF] = useState<Filters>(store.filters);
+  const [filters, setFilters] = useState<Filters>(store.filters);
+  const [advanced, setAdvanced] = useState(false);
   const cats = useCategories();
-  const form = useCategoryForm(f.category || 'apartment');
+  const form = useCategoryForm(filters.category || 'apartment');
   const districts = useDistricts(cityId);
-  const count = useQuery({
-    queryKey: ['count', toQuery(f, cityId)],
-    queryFn: () => get('/catalog/listings/count/', toQuery(f, cityId)),
-  });
-  const up = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
-  const enums = (form.data?.fields || []).filter((x: any) => x.filterable && x.type === 'enum' && ['renovation', 'building_type'].includes(x.code));
+  const params = toQuery(filters, cityId);
+  const count = useQuery({ queryKey: ['count', params], queryFn: () => get('/catalog/listings/count/', params) });
+  const update = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
+  const enums = (form.data?.fields || []).filter((field: any) =>
+    field.filterable && field.type === 'enum' && ['renovation', 'building_type'].includes(field.code));
 
   return (
-    <Screen
-      header={<Header title="Фильтры" onBack={false} right={<IconButton label="Закрыть" onPress={() => router.back()}><X color={colors.ink} size={24} strokeWidth={1.5} /></IconButton>} />}
-      footer={
-        <Row gap={12}>
-          <Button title="Сбросить" variant="secondary" style={{ flex: 1 }} onPress={() => setF({ deal: f.deal })} />
-          <Button
-            title={count.data ? `Показать ${count.data.count}` : 'Показать'}
-            style={{ flex: 2 }}
-            onPress={() => { store.replace(f); track('filter_apply'); router.back(); }}
-          />
-        </Row>
-      }
-    >
-      <Segmented value={f.deal || 'SALE'} onChange={(v) => up({ deal: v as any })} options={[{ value: 'SALE', label: 'Купить' }, { value: 'RENT', label: 'Снять' }]} />
-
-      <Label>Тип недвижимости</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {(cats.data || []).map((c: any) => <Chip key={c.code} label={c.name} selected={f.category === c.code} onPress={() => up({ category: f.category === c.code ? undefined : c.code })} />)}
+    <Screen scrollEnabled={!draggingSlider} style={{ backgroundColor: mock.paper }} contentStyle={{ paddingHorizontal: 24, paddingTop: Math.max(insets.top, 8) }}>
+      <View style={{ minHeight: 165, marginBottom: 7 }}>
+        <Image source={require('../assets/mockup-illustrations/criteria-apartment.png')} contentFit="contain"
+          accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none"
+          style={{ position: 'absolute', top: -34, right: -64, width: '79%', maxWidth: 285, height: 173 }} />
+        <MockButton title="Вернуться" icon={ArrowLeft} leading onPress={() => router.back()} />
       </View>
+      <T v="title">Выбор критериев</T>
+      <T v="bodySm" style={{ marginTop: 3 }}>Укажите характеристики объекта, чтобы сузить результаты поиска.</T>
+      <View style={mockLine} />
+      <MockCriteria onDragChange={setDraggingSlider} filters={filters} update={update} categories={cats.data || []} />
 
-      <Label>Комнат</Label>
-      <Row>
-        {['1', '2', '3', '4+'].map((r) => <Chip key={r} label={r} selected={f.rooms?.includes(r)} onPress={() => up({ rooms: toggle(f.rooms, r) })} style={{ flex: 1, justifyContent: 'center' }} />)}
-      </Row>
-
-      <Label>Цена</Label>
-      <Segmented value={f.currency || 'USD'} onChange={(v) => up({ currency: v as any })} options={[{ value: 'USD', label: '$' }, { value: 'KGS', label: 'сом' }]} />
-      <Row gap={12} style={{ marginTop: 12 }}>
-        <View style={{ flex: 1 }}><Input placeholder="от" keyboardType="number-pad" value={f.price_min || ''} onChangeText={(t) => up({ price_min: t.replace(/\D/g, '') })} /></View>
-        <View style={{ flex: 1 }}><Input placeholder="до" keyboardType="number-pad" value={f.price_max || ''} onChangeText={(t) => up({ price_max: t.replace(/\D/g, '') })} /></View>
-      </Row>
-
-      <Label>Площадь, м²</Label>
-      <Row gap={12}>
-        <View style={{ flex: 1 }}><Input placeholder="от" keyboardType="number-pad" value={f.area_min || ''} onChangeText={(t) => up({ area_min: t.replace(/\D/g, '') })} /></View>
-        <View style={{ flex: 1 }}><Input placeholder="до" keyboardType="number-pad" value={f.area_max || ''} onChangeText={(t) => up({ area_max: t.replace(/\D/g, '') })} /></View>
-      </Row>
-
-      <Label>Район</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {(districts.data || []).map((d: any) => <Chip key={d.id} label={d.name} selected={f.district?.includes(String(d.id))} onPress={() => up({ district: toggle(f.district, String(d.id)) })} />)}
-      </View>
-
-      {enums.map((e: any) => (
-        <View key={e.code}>
-          <Label>{e.label}</Label>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {e.options.map((o: any) => {
-              const key = e.code as 'renovation' | 'building_type';
-              return <Chip key={o.code} label={o.label} selected={f[key]?.includes(o.code)} onPress={() => up({ [key]: toggle(f[key], o.code) } as any)} />;
-            })}
-          </View>
+      <MockButton title={advanced ? 'Свернуть дополнительные фильтры' : 'Дополнительные фильтры'}
+        onPress={() => setAdvanced(!advanced)} style={{ marginTop: 10, marginBottom: 10 }} />
+      {advanced ? <>
+        <Segmented value={filters.deal || 'SALE'} onChange={(deal) => update({ deal: deal as Filters['deal'] })}
+          options={[{ value: 'SALE', label: 'Купить' }, { value: 'RENT', label: 'Снять' }]} />
+        <T v="subheading" weight={600} style={{ marginTop: 18 }}>Количество комнат</T>
+        <View style={{ flexDirection: 'row', gap: 7, marginVertical: 8 }}>
+          {['1', '2', '3', '4+'].map((value) => <Chip key={value} label={value} selected={filters.rooms?.includes(value)}
+            onPress={() => update({ rooms: toggle(filters.rooms, value) })} />)}
         </View>
-      ))}
-
-      <Label>Автор объявления</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {[['OWNER', 'Собственник'], ['REALTOR', 'Риелтор'], ['DEVELOPER', 'Застройщик']].map(([v, l]) => (
-          <Chip key={v} label={l} selected={f.author_type?.includes(v)} onPress={() => up({ author_type: toggle(f.author_type, v) })} />
+        <T v="subheading" weight={600} style={{ marginTop: 18 }}>Цена</T>
+        <Segmented value={filters.currency || 'USD'} onChange={(currency) => update({ currency: currency as Filters['currency'] })}
+          options={[{ value: 'USD', label: '$' }, { value: 'KGS', label: 'сом' }]} />
+        <Row gap={10} style={{ marginTop: 8 }}>
+          <View style={{ flex: 1 }}><Input placeholder="Цена от" keyboardType="number-pad" value={filters.price_min || ''}
+            onChangeText={(value) => update({ price_min: value.replace(/\D/g, '') })} /></View>
+          <View style={{ flex: 1 }}><Input placeholder="Цена до" keyboardType="number-pad" value={filters.price_max || ''}
+            onChangeText={(value) => update({ price_max: value.replace(/\D/g, '') })} /></View>
+        </Row>
+        <Row gap={10}>
+          <View style={{ flex: 1 }}><Input placeholder="Площадь от" keyboardType="number-pad" value={filters.area_min || ''}
+            onChangeText={(value) => update({ area_min: value.replace(/\D/g, '') })} /></View>
+          <View style={{ flex: 1 }}><Input placeholder="Площадь до" keyboardType="number-pad" value={filters.area_max || ''}
+            onChangeText={(value) => update({ area_max: value.replace(/\D/g, '') })} /></View>
+        </Row>
+        <T v="subheading" weight={600}>Район</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginVertical: 9 }}>
+          {(districts.data || []).map((item: any) => <Chip key={item.id} label={item.name}
+            selected={filters.district?.includes(String(item.id))}
+            onPress={() => update({ district: toggle(filters.district, String(item.id)) })} />)}
+        </View>
+        {enums.map((field: any) => (
+          <View key={field.code} style={{ marginBottom: 10 }}>
+            <T v="subheading" weight={600}>{field.label}</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 7 }}>
+              {field.options.map((item: any) => {
+                const key = field.code as 'renovation' | 'building_type';
+                return <Chip key={item.code} label={item.label} selected={filters[key]?.includes(item.code)}
+                  onPress={() => update({ [key]: toggle(filters[key], item.code) })} />;
+              })}
+            </View>
+          </View>
         ))}
-      </View>
-
-      <Label>Опубликовано</Label>
-      <Row>
-        {[['', 'Всё время'], ['1', 'Сутки'], ['7', 'Неделя'], ['30', 'Месяц']].map(([v, l]) => (
-          <Chip key={v} label={l} selected={(f.published_since || '') === v} onPress={() => up({ published_since: v || undefined })} />
-        ))}
-      </Row>
-
-      <View style={{ marginTop: 16 }}>
-        <Checkbox checked={!!f.floor_not_first} onChange={(v) => up({ floor_not_first: v })} label="Не первый этаж" />
-        <Checkbox checked={!!f.floor_not_last} onChange={(v) => up({ floor_not_last: v })} label="Не последний этаж" />
-        <Checkbox checked={!!f.has_video} onChange={(v) => up({ has_video: v })} label="С видео" />
-        <Checkbox checked={!!f.verified} onChange={(v) => up({ verified: v })} label="Только проверенные авторы" />
-      </View>
-      <Pressable />
+        <T v="subheading" weight={600} style={{ marginBottom: 8 }}>Опубликовано</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+          {[['', 'Всё время'], ['1', 'Сутки'], ['7', 'Неделя'], ['30', 'Месяц']].map(([value, label]) =>
+            <Chip key={value} label={label} selected={(filters.published_since || '') === value}
+              onPress={() => update({ published_since: value || undefined })} />)}
+        </View>
+        <Checkbox checked={!!filters.floor_not_first} onChange={(value) => update({ floor_not_first: value })} label="Не первый этаж" />
+        <Checkbox checked={!!filters.floor_not_last} onChange={(value) => update({ floor_not_last: value })} label="Не последний этаж" />
+        <Checkbox checked={!!filters.has_video} onChange={(value) => update({ has_video: value })} label="С видео" />
+        <Checkbox checked={!!filters.verified} onChange={(value) => update({ verified: value })} label="Только проверенные авторы" />
+      </> : null}
+      <Button title={count.data ? `Показать варианты · ${count.data.count}` : 'Показать варианты'} variant="dark"
+        style={{ alignSelf: 'center', backgroundColor: mock.button, borderRadius: 22, paddingHorizontal: 24, marginTop: 12 }}
+        onPress={() => { store.replace(filters); track('filter_apply'); if (from === 'home') router.replace('/search'); else router.back(); }} />
+      <MockButton title="Сбросить" onPress={() => setFilters({ deal: filters.deal })}
+        style={{ alignSelf: 'center', marginTop: 8, borderColor: colors.glass }} />
     </Screen>
   );
-}
-
-function Label({ children }: { children: React.ReactNode }) {
-  return <T v="subheading" weight={600} style={{ marginTop: 24, marginBottom: 12 }}>{children}</T>;
 }

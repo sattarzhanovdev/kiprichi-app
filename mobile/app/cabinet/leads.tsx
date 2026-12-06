@@ -1,14 +1,17 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import { ListChecks, Plus } from 'lucide-react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
-import { Avatar, EmptyState, Loader, T, Tabs, Tag } from '@/components/ui';
+import { ArtEmpty, Chip, Fab, Panel, PillTabs, TabHeader } from '@/components/MockKit';
+import { mock } from '@/components/Mockup';
+import { Avatar, Loader, T } from '@/components/ui';
+import { SOURCE_TAG, useBusinessRole } from '@/lib/cabinet';
 import { ago, STAGES } from '@/lib/format';
-import { colors, radius } from '@/theme/tokens';
+import { useSession } from '@/stores/session';
+import { colors } from '@/theme/tokens';
 
 const STAGE_KEYS = ['NEW', 'FIRST_CONTACT', 'VIEWING', 'NEGOTIATION', 'WON', 'LOST'];
 
@@ -16,51 +19,53 @@ const STAGE_KEYS = ['NEW', 'FIRST_CONTACT', 'VIEWING', 'NEGOTIATION', 'WON', 'LO
 export default function Leads() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [stage, setStage] = useState('NEW');
+  const { role } = useBusinessRole();
+  const route = useLocalSearchParams<{ stage?: string; source?: string }>();
+  const workspaceId = useSession((state) => state.cabinet.workspaceId);
+  const [selection, setSelection] = useState<{ routeStage?: string; stage: string }>();
+  const stage = selection && selection.routeStage === route.stage ? selection.stage : route.stage ?? 'NEW';
   const q = useInfiniteQuery({
-    queryKey: ['leads', stage],
-    queryFn: ({ pageParam }) => get('/crm/leads/', { stage, cursor: pageParam }),
+    queryKey: ['leads', workspaceId, stage, route.source],
+    queryFn: ({ pageParam }) => get('/crm/leads/', { stage, source: route.source, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (l: any) => l.next || undefined,
   });
   const items = q.data?.pages.flatMap((p: any) => p.results) ?? [];
   const counts = q.data?.pages[0]?.counts || {};
+  const title = route.source === 'COMPLEX_FORM' ? 'Заявки по ЖК' : role === 'COMPANY' ? 'Сделки' : role === 'REALTOR' ? 'Лиды' : 'Заявки';
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8 }}>
-        <T v="title" style={{ flex: 1 }}>Лиды</T>
-        <Pressable onPress={() => router.push('/b2b/new-lead')} style={{ width: 44, height: 44, borderRadius: radius.button, backgroundColor: colors.ember, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Зафиксировать обращение">
-          <Plus color={colors.paper} size={24} />
-        </Pressable>
-      </View>
-      <Tabs value={stage} onChange={setStage} items={STAGE_KEYS.map((k) => ({ key: k, label: STAGES[k], count: counts[k] }))} />
+    <View style={{ flex: 1, backgroundColor: mock.paper, paddingTop: insets.top }}>
+      <TabHeader caption="Воронка продаж" title={title} />
+      <PillTabs value={stage} onChange={(value) => setSelection({ stage: value, routeStage: route.stage })}
+        items={STAGE_KEYS.map((k) => ({ key: k, label: STAGES[k], count: route.source ? undefined : counts[k] }))} />
       {q.isLoading ? <Loader /> : (
         <FlatList
           data={items}
           keyExtractor={(l: any) => l.id}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 110, gap: 8 }}
           refreshing={q.isRefetching}
           onRefresh={q.refetch}
           onEndReached={() => q.hasNextPage && q.fetchNextPage()}
           renderItem={({ item: l }) => (
-            <Pressable onPress={() => router.push(`/b2b/lead/${l.id}`)} style={{ flexDirection: 'row', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.fog }}>
-              <Avatar name={l.contact.name} size={48} />
+            <Panel onPress={() => router.push(`/b2b/lead/${l.id}`)} style={{ flexDirection: 'row', padding: 14 }}>
+              <Avatar name={l.contact.name} size={44} />
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <View style={{ flexDirection: 'row' }}>
-                  <T v="subheading" weight={600} style={{ flex: 1 }} numberOfLines={1}>{l.contact.name}</T>
-                  <T v="caption">{ago(l.created_at)}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <T v="body" weight={600} color={colors.ink} style={{ flex: 1 }} numberOfLines={1}>{l.contact.name}</T>
+                  <T v="caption" color={mock.muted}>{ago(l.created_at)}</T>
                 </View>
-                <T v="bodySm" numberOfLines={1}>{l.summary || l.listing_title || '—'}</T>
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-                  <Tag label={l.source_label} />
-                  {l.deal_amount ? <Tag label={`${Math.round(l.deal_amount).toLocaleString('ru')} $`} tone="success" /> : null}
+                <T v="caption" color={mock.muted} numberOfLines={1}>{l.summary || l.listing_title || 'Без описания'}</T>
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 7, flexWrap: 'wrap' }}>
+                  <Chip label={SOURCE_TAG[l.source] || l.source_label} t="blue" />
+                  {l.deal_amount ? <Chip label={`${Math.round(l.deal_amount).toLocaleString('ru')} $`} t="green" /> : null}
                 </View>
               </View>
-            </Pressable>
+            </Panel>
           )}
-          ListEmptyComponent={<EmptyState icon={<ListChecks color={colors.steel} size={48} strokeWidth={1.5} />} title="Здесь пусто" text="Лиды появляются, когда клиент из каталога передаёт контакт, или когда вы фиксируете обращение вручную" />}
+          ListEmptyComponent={<ArtEmpty art="man" title="Здесь пусто" text="Лиды появляются, когда клиент из каталога передаёт контакт, или когда вы фиксируете обращение вручную" />}
         />
       )}
+      <Fab label="Зафиксировать обращение" onPress={() => router.push('/b2b/new-lead')} />
     </View>
   );
 }

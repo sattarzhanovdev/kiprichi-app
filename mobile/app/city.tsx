@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { patch } from '@/api/client';
@@ -12,13 +12,13 @@ import { colors } from '@/theme/tokens';
 /** AUTH-03: выбор языка и города. Повторно открывается из шапки главной. */
 export default function City() {
   const router = useRouter();
+  const { login } = useLocalSearchParams<{ login?: string }>();
   const s = useSession();
   const cities = useCities();
   const [lang, setLang] = useState(s.language);
-  const [city, setCity] = useState<{ id: string; name: string } | null>(s.cityId ? { id: s.cityId, name: s.cityName } : null);
-  useEffect(() => {
-    if (!city && cities.data?.length) setCity({ id: cities.data[0].id, name: cities.data[0].name });
-  }, [cities.data, city]);
+  const [selectedCity, setCity] = useState<{ id: string; name: string } | null>(s.cityId ? { id: s.cityId, name: s.cityName } : null);
+  const validSelected = selectedCity && (!cities.data?.length || cities.data.some((c: any) => c.id === selectedCity.id)) ? selectedCity : null;
+  const city = validSelected ?? cities.data?.find((c: any) => c.name === s.cityName) ?? cities.data?.[0];
 
   const save = async (goLogin: boolean) => {
     if (city) await s.setCity(city.id, city.name);
@@ -37,7 +37,7 @@ export default function City() {
       header={<Header title="Язык и город" onBack={s.onboardingDone ? undefined : false} />}
       footer={
         <View>
-          <Button title={s.onboardingDone ? 'Сохранить' : 'Войти по номеру'} onPress={() => save(!s.onboardingDone)} disabled={!city} />
+          <Button title={s.onboardingDone ? 'Сохранить' : login ? 'Войти по номеру' : 'Продолжить'} onPress={() => save(!s.onboardingDone && login === '1')} disabled={!city} />
           {!s.onboardingDone ? <Button title="Продолжить без входа" variant="ghost" style={{ alignSelf: 'center' }} onPress={() => save(false)} /> : null}
         </View>
       }

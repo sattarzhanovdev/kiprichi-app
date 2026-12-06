@@ -2,12 +2,12 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bookmark, Map as MapIcon, Search as SearchIcon, SlidersHorizontal, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Dimensions, FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Dimensions, FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get, post } from '@/api/client';
 import { ListingCard } from '@/components/ListingCard';
-import { Button, Chip, EmptyState, KeyboardDoneBar, ErrorState, Input, Radio, Sheet, Skeleton, T, toast } from '@/components/ui';
+import { TextInput, Button, Chip, EmptyState, KeyboardDoneBar, ErrorState, Input, Radio, Sheet, Skeleton, T, toast } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { useCategories } from '@/lib/hooks';
 import { describe, filtersCount, toQuery, useSearch } from '@/stores/search';
@@ -61,7 +61,7 @@ export default function SearchScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top }}>
       {/* Строка поиска */}
       <View style={{ paddingHorizontal: 16, paddingTop: 8, flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1, height: 52, borderRadius: radius.input, backgroundColor: colors.fog, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
@@ -107,7 +107,7 @@ export default function SearchScreen() {
       ) : (
         <>
           {/* Сделка, фильтры, сортировка */}
-          <View style={{ height: 52, marginTop: 12, zIndex: 2, backgroundColor: colors.paper }}>
+          <View style={{ height: 52, marginTop: 12, zIndex: 2, backgroundColor: colors.canvas }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}>
             <Chip label={fc ? `Фильтры · ${fc}` : 'Фильтры'} selected={fc > 0} icon={<SlidersHorizontal size={16} color={fc ? colors.ember : colors.ink} />} onPress={() => router.push('/filters')} />
             <Chip label="Купить" selected={filters.deal !== 'RENT'} onPress={() => set({ deal: 'SALE' })} />
@@ -117,7 +117,7 @@ export default function SearchScreen() {
             ))}
           </ScrollView>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, zIndex: 2, backgroundColor: colors.paper }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, zIndex: 2, backgroundColor: colors.canvas }}>
             <T v="bodySm" style={{ flex: 1 }}>{list.isLoading ? 'Ищем…' : `${items.length}${list.hasNextPage ? '+' : ''} объектов`}</T>
             <Pressable onPress={() => setSortOpen(true)} hitSlop={8}><T v="bodySm" weight={500} color={colors.ink}>{SORTS.find((x) => x.value === (filters.sort || 'default'))?.label}</T></Pressable>
             <Pressable onPress={() => requireAuth(() => setSaveOpen(true), 'Войдите, чтобы сохранять поиски')} hitSlop={8} style={{ marginLeft: 16 }} accessibilityLabel="Сохранить поиск">

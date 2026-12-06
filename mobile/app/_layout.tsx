@@ -1,4 +1,4 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, useFonts } from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import NetInfo from '@react-native-community/netinfo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
@@ -11,8 +11,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthBarrier, CabinetSwitcher } from '@/components/GlobalSheets';
+import { ChatNotifications } from '@/components/ChatNotifications';
 import { Banner, ToastHost } from '@/components/ui';
 import { flush, track } from '@/lib/analytics';
+import { useCities } from '@/lib/hooks';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 
@@ -21,7 +23,11 @@ export const unstable_settings = { anchor: 'index' };
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true }),
+  handleNotification: async (notification) => {
+    const path = notification.request.content.data?.deep_link;
+    const chatMessage = typeof path === 'string' && path.startsWith('/messages/');
+    return { shouldShowBanner: !chatMessage, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true };
+  },
 });
 
 const queryClient = new QueryClient({
@@ -61,13 +67,29 @@ function useDeepLinks() {
   }, [router]);
 }
 
+function useCitySync() {
+  const ready = useSession((s) => s.ready);
+  const cityId = useSession((s) => s.cityId);
+  const cityName = useSession((s) => s.cityName);
+  const setCity = useSession((s) => s.setCity);
+  const cities = useCities();
+  useEffect(() => {
+    const list = cities.data;
+    if (!ready || !list?.length) return;
+    if (cityId && list.some((c: any) => c.id === cityId)) return;
+    const match = list.find((c: any) => c.name === cityName) || list[0];
+    setCity(match.id, match.name);
+  }, [ready, cities.data, cityId, cityName, setCity]);
+}
+
 function Root() {
   const offline = useOffline();
   useDeepLinks();
+  useCitySync();
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       {offline ? <Banner text="Нет соединения — показываем сохранённые данные" /> : null}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
         <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
         <Stack.Screen name="listing/[id]/gallery" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="filters" options={{ presentation: 'modal' }} />
@@ -75,12 +97,17 @@ function Root() {
       <AuthBarrier />
       <CabinetSwitcher />
       <ToastHost />
+      <ChatNotifications />
     </View>
   );
 }
 
 export default function Layout() {
-  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [fontsLoaded] = useFonts({
+    Manrope_400Regular: require('../assets/fonts/Manrope_400Regular.ttf'),
+    Manrope_500Medium: require('../assets/fonts/Manrope_500Medium.ttf'),
+    Manrope_600SemiBold: require('../assets/fonts/Manrope_600SemiBold.ttf'),
+  });
   const ready = useSession((s) => s.ready);
   const hydrate = useSession((s) => s.hydrate);
   useEffect(() => {

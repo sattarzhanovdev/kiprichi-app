@@ -5,6 +5,7 @@ import React from 'react';
 import { Pressable, Share, View } from 'react-native';
 
 import { get } from '@/api/client';
+import { Art, ArtEmpty, BlockTitle, Panel } from '@/components/MockKit';
 import { Button, Header, KV, Loader, Screen, T, toast } from '@/components/ui';
 import { date } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
@@ -16,24 +17,37 @@ export default function Referral() {
   const q = useQuery({ queryKey: ['referrals'], queryFn: () => get('/rewards/referrals/', undefined, { b2c: true }) });
   if (q.isLoading) return <Loader />;
   const r = q.data;
+  if (!r) return <Screen header={<Header title="Пригласить друга" />}><ArtEmpty art="woman" title="Не удалось загрузить" text={q.error?.message} action="Повторить" onAction={() => q.refetch()} /></Screen>;
   return (
-    <Screen header={<Header title="Пригласить друга" />} footer={<Button title="Поделиться ссылкой" onPress={() => Share.share({ message: `Ищу квартиры в Кирпичах — присоединяйся и получи ${r.reward_referee} кирпичей: ${r.link}` })} />}>
-      <T v="title">+{r.reward_referrer} кирпичей за каждого друга</T>
-      <T v="body" color={colors.graphite} style={{ marginTop: 8 }}>Друг получит {r.reward_referee} кирпичей после регистрации по вашей ссылке и заполнения профиля.</T>
-      <Pressable onPress={async () => { await Clipboard.setStringAsync(r.code); toast('Код скопирован'); }} style={{ marginTop: 24, backgroundColor: colors.fog, borderRadius: radius.card, padding: 20, flexDirection: 'row', alignItems: 'center' }}>
+    <Screen header={<Header title="Пригласить друга" />} contentStyle={{ paddingHorizontal: 20 }} footer={<Button title="Поделиться ссылкой" onPress={() => Share.share({ message: `Ищу квартиры в Кирпичах — присоединяйся и получи ${r.reward_referee} кирпичей: ${r.link}` })} />}>
+      <View style={{ backgroundColor: colors.emberTint, borderRadius: 20, padding: 20, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
-          <T v="caption">Ваш код</T>
+          <T v="title">+{r.reward_referrer} кирпичей за каждого друга</T>
+        </View>
+        <Art name="woman" size={96} style={{ marginRight: -8 }} />
+      </View>
+      <T v="bodySm" color={colors.muted} style={{ marginTop: 12 }}>Друг получит {r.reward_referee} кирпичей после регистрации по вашей ссылке и заполнения профиля.</T>
+      <Pressable onPress={async () => { await Clipboard.setStringAsync(r.code); toast('Код скопирован'); }} style={({ pressed }) => ({ marginTop: 16, backgroundColor: colors.paper, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.ember, padding: 18, flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+        <View style={{ flex: 1 }}>
+          <T v="caption" color={colors.muted}>Ваш код · нажмите, чтобы скопировать</T>
           <T v="display" style={{ letterSpacing: 2 }}>{r.code}</T>
         </View>
-        <Copy color={colors.ink} size={22} />
+        <Copy color={colors.ember} size={22} />
       </Pressable>
-      <View style={{ marginTop: 16 }}>
+      <BlockTitle title="Статистика" />
+      <Panel style={{ paddingHorizontal: 14, paddingVertical: 2 }}>
         <KV label="Приглашено" value={r.invited} />
         <KV label="Награды получены" value={r.rewarded} />
         <KV label="Заработано" value={`${r.earned} кирпичей`} />
-      </View>
-      {r.items.length ? <T v="heading" style={{ marginTop: 24 }}>Друзья</T> : null}
-      {r.items.map((i: any, k: number) => <KV key={k} label={`${i.name} · ${date(i.created_at)}`} value={ST[i.status]} />)}
+      </Panel>
+      {r.items.length ? (
+        <>
+          <BlockTitle title="Друзья" />
+          <Panel style={{ paddingHorizontal: 14, paddingVertical: 2 }}>
+            {r.items.map((i: any, k: number) => <KV key={k} label={`${i.name} · ${date(i.created_at)}`} value={ST[i.status]} />)}
+          </Panel>
+        </>
+      ) : null}
     </Screen>
   );
 }

@@ -20,7 +20,11 @@ export type Account = {
   has_pro: boolean;
 };
 
-export type Cabinet = { key: string; kind: 'b2c' | 'b2b'; workspaceId: string | null; title?: string };
+export type BusinessRole = 'REALTOR' | 'AGENCY' | 'COMPANY' | 'DEVELOPER';
+export type Cabinet = {
+  key: string; kind: 'b2c' | 'b2b'; workspaceId: string | null; title?: string;
+  orgType?: Exclude<BusinessRole, 'REALTOR'>;
+};
 
 type PendingAction = (() => void) | null;
 

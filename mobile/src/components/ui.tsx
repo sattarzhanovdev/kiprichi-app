@@ -1,14 +1,17 @@
 /** UI-kit «Кирпичи» (ТЗ 6.4). Только токены — без магических цветов. */
 import { useRouter } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import React, { ReactNode, useEffect, useId, useRef } from 'react';
+import React, { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Animated,
+  Easing,
   InputAccessoryView,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   RefreshControl,
@@ -16,17 +19,33 @@ import {
   StyleProp,
   StyleSheet,
   Text,
-  TextInput,
+  TextInput as NativeTextInput,
   TextInputProps,
   TextProps,
   TextStyle,
   TouchableWithoutFeedback,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, font, inputType, radius, type, TypeVariant } from '@/theme/tokens';
+
+// Keep Android typography slightly more compact while preserving the iOS scale.
+const textScaleLimit = Platform.OS === 'android' ? 1 : 1.3;
+
+function compactAndroidText(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
+  if (Platform.OS !== 'android') return style;
+
+  const { fontSize } = StyleSheet.flatten(style) ?? {};
+  return fontSize === undefined ? style : [style, { fontSize: Math.round(fontSize * 0.8272 * 10) / 10 }];
+}
+
+export const TextInput = React.forwardRef<React.ComponentRef<typeof NativeTextInput>, TextInputProps>(function TextInput({ style, ...props }, ref) {
+  return <NativeTextInput ref={ref} maxFontSizeMultiplier={Platform.OS === 'android' ? textScaleLimit : undefined}
+    {...props} style={compactAndroidText(style)} />;
+});
 
 // ---------- Typography ----------
 export function T({ v = 'body', color, center, style, weight, ...rest }: TextProps & {
@@ -35,9 +54,9 @@ export function T({ v = 'body', color, center, style, weight, ...rest }: TextPro
   const wf = weight ? { fontFamily: weight === 600 ? font.semibold : weight === 500 ? font.medium : font.regular } : null;
   return (
     <Text
-      maxFontSizeMultiplier={1.3}
+      maxFontSizeMultiplier={textScaleLimit}
       {...rest}
-      style={[type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style]}
+      style={compactAndroidText([type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style])}
     />
   );
 }
@@ -70,11 +89,11 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
         s.btn,
         small && { height: 44 },
         variant === 'primary' && { backgroundColor: pressed ? colors.emberPressed : colors.ember },
-        variant === 'secondary' && { backgroundColor: pressed ? colors.fog : colors.paper, borderWidth: 1, borderColor: colors.mist },
-        variant === 'destructive' && { backgroundColor: pressed ? colors.dangerTint : colors.paper, borderWidth: 1, borderColor: colors.mist },
+        variant === 'secondary' && { backgroundColor: pressed ? colors.warmTile : 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+        variant === 'destructive' && { backgroundColor: pressed ? colors.dangerTint : 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
         variant === 'dark' && { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.graphite },
         variant === 'ghost' && { backgroundColor: 'transparent', height: 44, paddingHorizontal: 0 },
-        isDisabled && variant === 'primary' && { backgroundColor: colors.fog },
+        isDisabled && variant === 'primary' && { backgroundColor: colors.warmTile },
         style,
       ]}
     >
@@ -149,15 +168,16 @@ export function DismissKeyboard({ children }: { children: ReactNode }) {
 }
 
 // ---------- Inputs ----------
-type InputProps = TextInputProps & { label?: string; error?: string; prefix?: ReactNode; suffix?: ReactNode; hint?: string };
+type InputProps = TextInputProps & { label?: string; error?: string; prefix?: ReactNode; suffix?: ReactNode; hint?: string; fieldStyle?: StyleProp<ViewStyle> };
 
-export function Input({ label, error, prefix, suffix, hint, style, ...rest }: InputProps) {
+export function Input({ label, error, prefix, suffix, hint, style, fieldStyle, ...rest }: InputProps) {
   const [focus, setFocus] = React.useState(false);
   const doneId = useDoneBarId();
   return (
     <View style={{ marginBottom: 16 }}>
       {label ? <T v="bodySm" weight={500} color={colors.ink} style={{ marginBottom: 8 }}>{label}</T> : null}
-      <View style={[s.input, focus && { borderColor: colors.ink }, !!error && { borderColor: colors.danger }, rest.multiline && { height: undefined, minHeight: 104, alignItems: 'flex-start', paddingVertical: 14 }]}>
+      <View style={[s.input, rest.multiline && { height: undefined, minHeight: 104, alignItems: 'flex-start', paddingVertical: 14 },
+        fieldStyle, focus && { borderColor: colors.ink }, !!error && { borderColor: colors.danger }]}>
         {prefix}
         <TextInput
           placeholderTextColor={colors.steel}
@@ -186,17 +206,17 @@ export function Chip({ label, selected, onPress, icon, style }: {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[s.chip, selected && { backgroundColor: colors.emberTint }, style]}
+      style={[s.chip, selected && { backgroundColor: colors.emberTint, borderColor: colors.emberTint }, style]}
     >
       {icon ? <View style={{ marginRight: 6 }}>{icon}</View> : null}
-      <T v="bodySm" weight={500} color={selected ? colors.ember : colors.ink}>{label}</T>
+      <T v="bodySm" weight={500} color={selected ? colors.ember : colors.muted}>{label}</T>
     </Pressable>
   );
 }
 
 export function Tag({ label, tone = 'neutral', icon }: { label: string; tone?: 'neutral' | 'ember' | 'success' | 'warning' | 'danger' | 'dark'; icon?: ReactNode }) {
   const map = {
-    neutral: [colors.fog, colors.graphite],
+    neutral: [colors.warmTile, colors.muted],
     ember: [colors.emberTint, colors.ember],
     success: [colors.successTint, colors.success],
     warning: [colors.warningTint, colors.warning],
@@ -220,7 +240,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 // ---------- Layout ----------
 export function Card({ children, style, onPress, filled }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; filled?: boolean }) {
-  const st = [s.card, filled && { backgroundColor: colors.fog, borderWidth: 0 }, style];
+  const st = [s.card, filled && { backgroundColor: colors.warmTile, shadowOpacity: 0, elevation: 0 }, style];
   if (onPress) return <Pressable onPress={onPress} style={({ pressed }) => [...st, pressed && { opacity: 0.85 }]}>{children}</Pressable>;
   return <View style={st}>{children}</View>;
 }
@@ -239,29 +259,30 @@ export function Header({ title, onBack, right, transparent, subtitle }: {
       <View style={{ width: 88, flexDirection: 'row' }}>
         {onBack !== false ? (
           <IconButton label="Назад" onPress={onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')))}>
-            <ChevronLeft color={colors.ink} size={24} strokeWidth={1.5} />
+            <View style={s.backCircle}><ChevronLeft color={colors.ink} size={20} strokeWidth={1.6} /></View>
           </IconButton>
         ) : null}
       </View>
       <View style={{ flex: 1, alignItems: 'center' }}>
         {title ? <T v="subheading" weight={600} numberOfLines={1}>{title}</T> : null}
-        {subtitle ? <T v="caption" numberOfLines={1}>{subtitle}</T> : null}
+        {subtitle ? <T v="caption" color={colors.muted} numberOfLines={1}>{subtitle}</T> : null}
       </View>
       <View style={{ width: 88, flexDirection: 'row', justifyContent: 'flex-end' }}>{right}</View>
     </View>
   );
 }
 
-export function Screen({ children, scroll = true, refreshing, onRefresh, footer, style, contentStyle, header }: {
-  children: ReactNode; scroll?: boolean; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode;
+export function Screen({ children, scroll = true, scrollEnabled = true, refreshing, onRefresh, footer, style, contentStyle, header }: {
+  children: ReactNode; scroll?: boolean; scrollEnabled?: boolean; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode;
   style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>; header?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={[{ flex: 1, backgroundColor: colors.paper }, style]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[{ flex: 1, backgroundColor: colors.canvas }, style]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {header}
       {scroll ? (
         <ScrollView
+          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           onScrollBeginDrag={Platform.OS === 'android' ? Keyboard.dismiss : undefined}
@@ -287,7 +308,7 @@ export function Section({ title, action, onAction, children, style }: {
         <T v="title" style={{ flex: 1 }}>{title}</T>
         {action ? (
           <Pressable onPress={onAction} hitSlop={8}>
-            <T v="body" weight={500} color={colors.graphite}>{action}</T>
+            <T v="bodySm" weight={600} color={colors.ember}>{action}</T>
           </Pressable>
         ) : null}
       </View>
@@ -304,11 +325,11 @@ export function ListRow({ title, subtitle, left, right, onPress, danger, chevron
   title: string; subtitle?: string; left?: ReactNode; right?: ReactNode; onPress?: () => void; danger?: boolean; chevron?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.listRow, pressed && { backgroundColor: colors.fog }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [s.listRow, pressed && { opacity: 0.6 }]}>
       {left ? <View style={{ marginRight: 12 }}>{left}</View> : null}
       <View style={{ flex: 1 }}>
         <T v="body" color={danger ? colors.danger : colors.ink}>{title}</T>
-        {subtitle ? <T v="bodySm">{subtitle}</T> : null}
+        {subtitle ? <T v="bodySm" color={colors.muted}>{subtitle}</T> : null}
       </View>
       {right}
       {chevron && onPress ? <ChevronRight size={20} color={colors.steel} strokeWidth={1.5} /> : null}
@@ -319,11 +340,11 @@ export function ListRow({ title, subtitle, left, right, onPress, danger, chevron
 // ---------- Avatar ----------
 export function Avatar({ name, size = 48, uri, initials }: { name?: string; size?: number; uri?: string | null; initials?: string }) {
   const { Image } = require('expo-image');
-  const ini = initials || (name || '?').split(/\s+/).slice(0, 2).map((p: string) => p[0]).join('').toUpperCase();
+  const ini = initials || ((name || '').match(/[\p{L}\d]+/gu) || ['?']).slice(0, 2).map((p: string) => p[0]).join('').toUpperCase();
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.fog, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.emberTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {uri ? <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" /> : (
-        <T v={size > 56 ? 'title' : 'subheading'} weight={600} color={colors.graphite} style={{ fontSize: size * 0.36, lineHeight: size * 0.5 }}>{ini}</T>
+        <T v={size > 56 ? 'title' : 'subheading'} weight={600} color={colors.ember} style={{ fontSize: size * 0.36, lineHeight: size * 0.5 }}>{ini}</T>
       )}
     </View>
   );
@@ -375,15 +396,18 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 export function Tabs<K extends string>({ value, items, onChange }: { value: K; items: { key: K; label: string; count?: number }[]; onChange: (k: K) => void }) {
   return (
-    <View style={{ height: 46, borderBottomWidth: 1, borderBottomColor: colors.fog, backgroundColor: colors.paper, zIndex: 2 }}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 20 }}>
-      {items.map((it) => (
-        <Pressable key={it.key} onPress={() => onChange(it.key)} style={{ paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: value === it.key ? colors.ember : 'transparent' }}>
-          <T v="bodySm" weight={500} color={value === it.key ? colors.ink : colors.pewter}>
-            {it.label}{it.count !== undefined ? ` ${it.count}` : ''}
-          </T>
-        </Pressable>
-      ))}
+    <View style={{ height: 52, backgroundColor: colors.canvas, zIndex: 2, justifyContent: 'center' }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}>
+      {items.map((it) => {
+        const on = value === it.key;
+        return (
+          <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)} style={[s.pill, on && s.pillOn]}>
+            <T v="bodySm" weight={500} color={on ? colors.ember : colors.muted}>
+              {it.label}{it.count !== undefined ? ` ${it.count}` : ''}
+            </T>
+          </Pressable>
+        );
+      })}
     </ScrollView>
     </View>
   );
@@ -391,7 +415,7 @@ export function Tabs<K extends string>({ value, items, onChange }: { value: K; i
 
 export function ProgressSteps({ step, total }: { step: number; total: number }) {
   return (
-    <View style={{ height: 4, backgroundColor: colors.fog, borderRadius: 2, overflow: 'hidden' }}>
+    <View style={{ height: 4, backgroundColor: colors.warmTile, borderRadius: 2, overflow: 'hidden' }}>
       <View style={{ width: `${(step / total) * 100}%`, height: 4, backgroundColor: colors.ember }} />
     </View>
   );
@@ -405,7 +429,7 @@ export function EmptyState({ icon, title, text, action, onAction, secondary }: {
     <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 }}>
       {icon}
       <T v="heading" center style={{ marginTop: 16 }}>{title}</T>
-      {text ? <T v="bodySm" center style={{ marginTop: 8 }}>{text}</T> : null}
+      {text ? <T v="bodySm" center color={colors.muted} style={{ marginTop: 8 }}>{text}</T> : null}
       {action ? <Button title={action} onPress={onAction} variant={secondary ? 'secondary' : 'primary'} style={{ marginTop: 24, alignSelf: 'stretch' }} /> : null}
     </View>
   );
@@ -421,7 +445,7 @@ export function Skeleton({ w = '100%', h = 16, r = 6, style }: { w?: number | `$
     loop.start();
     return () => loop.stop();
   }, [a]);
-  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: colors.fog, opacity: a }, style]} />;
+  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: colors.warmTile, opacity: a }, style]} />;
 }
 
 export function Loader() {
@@ -433,22 +457,87 @@ export function ErrorState({ error, onRetry }: { error: any; onRetry?: () => voi
 }
 
 // ---------- Bottom sheet ----------
-export function Sheet({ visible, onClose, children, title }: { visible: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+export function Sheet({ visible, onClose, onDismiss, children, title, dismissible = true }: {
+  visible: boolean; onClose: () => void; onDismiss?: () => void; children: ReactNode; title?: string; dismissible?: boolean;
+}) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [presented, setPresented] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [progress] = useState(() => new Animated.Value(0));
+  const [drag] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (active) setReduceMotion(value);
+    }).catch(() => {});
+    return () => {
+      active = false;
+      listener.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!presented) return;
+    if (visible) drag.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: visible ? 1 : 0,
+      duration: reduceMotion ? 0 : visible ? 240 : 190,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished && !visible) {
+        drag.setValue(0);
+        setPresented(false);
+      }
+    });
+    return () => animation.stop();
+  }, [drag, presented, progress, reduceMotion, visible]);
+
+  const swipe = useMemo(() => {
+    const reset = () => Animated.spring(drag, { toValue: 0, speed: 22, bounciness: 0, useNativeDriver: true }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => dismissible && gesture.dy > 7 && gesture.dy > Math.abs(gesture.dx),
+      onPanResponderGrant: () => drag.stopAnimation(),
+      onPanResponderMove: (_, gesture) => drag.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy > 65 || (gesture.dy > 20 && gesture.vy > 0.75)) {
+          Keyboard.dismiss();
+          onClose();
+        }
+        reset();
+      },
+      onPanResponderTerminate: reset,
+    });
+  }, [dismissible, drag, onClose]);
+
+  const slide = progress.interpolate({ inputRange: [0, 1], outputRange: [(sheetHeight || height) + 16, 0] });
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable style={{ flex: 1, backgroundColor: colors.overlay }} onPress={() => (Keyboard.isVisible() ? Keyboard.dismiss() : onClose())} accessibilityLabel="Закрыть" />
-        <Pressable onPress={Keyboard.dismiss} accessible={false} style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
-          <View style={s.handle} />
-          {title ? (
-            <View style={[s.row, { justifyContent: 'space-between', marginBottom: 16 }]}>
-              <T v="heading" style={{ flex: 1 }}>{title}</T>
-              <IconButton label="Закрыть" onPress={onClose}><X color={colors.ink} size={22} strokeWidth={1.5} /></IconButton>
-            </View>
-          ) : null}
-          {children}
-        </Pressable>
+    <Modal visible={visible || presented} transparent animationType="none" onShow={() => setPresented(true)}
+      onRequestClose={dismissible ? onClose : () => {}} onDismiss={onDismiss} statusBarTranslucent>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress, backgroundColor: colors.overlay }]}>
+        <Pressable disabled={!dismissible} style={StyleSheet.absoluteFill} onPress={() => (Keyboard.isVisible() ? Keyboard.dismiss() : onClose())}
+          accessibilityRole="button" accessibilityLabel="Закрыть" />
+      </Animated.View>
+      <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={s.sheetViewport}>
+        <Animated.View onLayout={({ nativeEvent }) => setSheetHeight(nativeEvent.layout.height)}
+          style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8, transform: [{ translateY: Animated.add(slide, drag) }] }]}>
+          <View {...swipe.panHandlers}>
+            <View style={s.sheetGrip}><View style={s.handle} /></View>
+            {title ? (
+              <View style={[s.row, { justifyContent: 'space-between', marginBottom: 16 }]}>
+                <T v="heading" style={{ flex: 1 }}>{title}</T>
+                {dismissible ? <IconButton label="Закрыть" onPress={onClose}><X color={colors.ink} size={22} strokeWidth={1.5} /></IconButton> : null}
+              </View>
+            ) : null}
+          </View>
+          <Pressable onPress={Keyboard.dismiss} accessible={false}>{children}</Pressable>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -498,8 +587,8 @@ export function Banner({ text }: { text: string }) {
 
 export function KV({ label, value }: { label: string; value?: string | number | null }) {
   return (
-    <View style={[s.row, { justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.fog }]}>
-      <T v="bodySm" style={{ flex: 1 }}>{label}</T>
+    <View style={[s.row, { justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }]}>
+      <T v="bodySm" color={colors.muted} style={{ flex: 1 }}>{label}</T>
       <T v="bodySm" color={colors.ink} weight={500} style={{ flex: 1, textAlign: 'right' }}>{value ?? '—'}</T>
     </View>
   );
@@ -507,27 +596,32 @@ export function KV({ label, value }: { label: string; value?: string | number | 
 
 export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  btn: { height: 52, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  btn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
   glass: { backgroundColor: colors.glass, width: 48, height: 48, borderRadius: 24 },
-  input: { height: 52, borderRadius: radius.input, backgroundColor: colors.fog, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chip: { height: 40, paddingHorizontal: 16, borderRadius: radius.tag + 4, backgroundColor: colors.fog, flexDirection: 'row', alignItems: 'center' },
-  tag: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, height: 26, borderRadius: radius.tag, alignSelf: 'flex-start' },
-  card: { backgroundColor: colors.paper, borderRadius: radius.card, borderWidth: 1, borderColor: colors.mist, padding: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, paddingHorizontal: 8 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.fog, backgroundColor: colors.paper },
+  input: { height: 52, borderRadius: 14, backgroundColor: colors.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chip: { height: 38, paddingHorizontal: 16, borderRadius: 20, backgroundColor: 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, flexDirection: 'row', alignItems: 'center' },
+  tag: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, height: 24, borderRadius: 12, alignSelf: 'flex-start' },
+  card: { backgroundColor: colors.paper, borderRadius: 14, padding: 16, shadowColor: '#5B4A36', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.canvas, paddingHorizontal: 12 },
+  backCircle: { width: 36, height: 36, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  pill: { minHeight: 36, paddingHorizontal: 16, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, justifyContent: 'center' },
+  pillOn: { backgroundColor: colors.emberTint, borderColor: colors.emberTint },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.canvas },
   listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, minHeight: 56 },
-  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: colors.mist, alignItems: 'center', justifyContent: 'center' },
-  radioRow: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.mist, marginBottom: 12 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.mist, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.2, borderColor: colors.line, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  radioRow: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.paper, backgroundColor: colors.paper, marginBottom: 10, shadowColor: '#5B4A36', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.ember },
-  toggle: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.mist, padding: 2 },
+  toggle: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.line, padding: 2 },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.paper },
-  segmented: { flexDirection: 'row', backgroundColor: colors.fog, borderRadius: radius.card, padding: 4 },
-  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent' },
-  segmentActive: { backgroundColor: colors.paper, borderColor: colors.mist },
+  segmented: { flexDirection: 'row', backgroundColor: colors.warmTile, borderRadius: 22, padding: 4 },
+  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: 'transparent' },
+  segmentActive: { backgroundColor: colors.paper, borderColor: colors.paper },
   sheet: { backgroundColor: colors.paper, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, padding: 16, paddingTop: 8, maxHeight: '90%', shadowColor: colors.abyss, shadowOpacity: 0.15, shadowRadius: 24, shadowOffset: { width: 0, height: -4 }, elevation: 16 },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.mist, alignSelf: 'center', marginBottom: 16 },
+  sheetViewport: { flex: 1, justifyContent: 'flex-end' },
+  sheetGrip: { minHeight: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
+  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.line },
   kbBar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', height: 44, paddingHorizontal: 16, backgroundColor: colors.fog, borderTopWidth: 1, borderTopColor: colors.mist },
   toast: { backgroundColor: colors.carbon, borderRadius: radius.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16 },
 });
