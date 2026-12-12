@@ -24,6 +24,7 @@ import {
   TextStyle,
   TouchableWithoutFeedback,
   useWindowDimensions,
+  Dimensions,
   View,
   ViewStyle,
 } from 'react-native';
@@ -37,6 +38,9 @@ import { Pressable } from './Pressable';
 // Android: пропорции выравнивает плагин with-android-design-width (ширина экрана как у iPhone),
 // поэтому шрифты одинаковые на обеих платформах; системное увеличение шрифта на Android не применяем.
 const textScaleLimit = Platform.OS === 'android' ? 1 : 1.3;
+// Android-экраны обычно уже iPhone (360–390 dp против ~402 pt): текст уменьшаем пропорционально ширине,
+// чтобы строки помещались так же, как на iPhone. Вёрстка в dp остаётся честной (без подмены плотности).
+const ANDROID_TEXT = Platform.OS === 'android' ? Math.min(1, Math.max(0.86, Dimensions.get('window').width / 402)) : 1;
 
 export const TextInput = React.forwardRef<React.ComponentRef<typeof NativeTextInput>, TextInputProps>(function TextInput({ style, ...props }, ref) {
   return <NativeTextInput ref={ref} maxFontSizeMultiplier={Platform.OS === 'android' ? textScaleLimit : undefined}
@@ -50,7 +54,10 @@ export function T({ v = 'body', color, center, style, weight, ...rest }: TextPro
   const wf = weight ? { fontWeight: String(weight) as TextStyle['fontWeight'] } : null;
   const flat = StyleSheet.flatten([type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style]) as TextStyle;
   // Gilroy: вес выбираем файлом шрифта (Gilroy-Semibold и т.д.), а не fontWeight — иначе iOS подменит начертание.
-  const final = isGilroy(flat.fontFamily) ? { ...flat, fontFamily: gilroyFor(flat.fontWeight), fontWeight: undefined } : flat;
+  let final: TextStyle = isGilroy(flat.fontFamily) ? { ...flat, fontFamily: gilroyFor(flat.fontWeight), fontWeight: undefined } : flat;
+  if (ANDROID_TEXT < 1 && final.fontSize) {
+    final = { ...final, fontSize: final.fontSize * ANDROID_TEXT, lineHeight: final.lineHeight ? final.lineHeight * ANDROID_TEXT : undefined };
+  }
   return <Text maxFontSizeMultiplier={textScaleLimit} {...rest} style={final} />;
 }
 

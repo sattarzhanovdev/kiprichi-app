@@ -199,7 +199,8 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen bg-canvas">
       <aside className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-line-soft bg-[#faf8f5]/90 backdrop-blur-xl transition-[width] duration-300 ease-[var(--ease-apple)] ${collapsed ? "w-[68px]" : "w-[248px]"}`}>
         <div className={`flex h-14 items-center gap-2.5 ${collapsed ? "justify-center" : "px-5"}`}>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-ember text-sm font-semibold text-white shadow-[0_1px_2px_rgba(184,97,26,0.3)]">К</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brick.png" alt="Кирпичи" width={32} height={32} className="h-8 w-8 shrink-0 object-contain" />
           {!collapsed ? <div className="leading-tight"><div className="text-[15px] font-semibold text-ink">Кирпичи</div><div className="text-[11px] text-steel">Панель управления</div></div> : null}
         </div>
         <nav className="kp-scroll flex-1 overflow-y-auto px-3 pb-4">

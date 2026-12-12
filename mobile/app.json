@@ -17,7 +17,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F4EADE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/kirpichi-adaptive-foreground.png",
         "monochromeImage": "./assets/kirpichi-adaptive-monochrome.png"
       },
@@ -53,7 +53,7 @@
           "microphonePermission": "Разрешите «Кирпичам» записывать голосовые сообщения."
         }
       ],
-      "./plugins/with-android-design-width",
+      "./plugins/with-android-min-sdk",
       [
         "react-native-yamap-plus",
         {

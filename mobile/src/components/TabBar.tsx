@@ -37,7 +37,7 @@ export function TabBar({ state, descriptors, navigation, emitter, navigateToTab,
             style={{ flex: 1, alignItems: 'center', paddingHorizontal: 3 }}
           >
             {/* Как в App Store: выделяется весь пункт — иконка и подпись в одной пилюле. */}
-            <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 3, paddingTop: 6, paddingBottom: 5, borderRadius: 18,
+            <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 3, paddingTop: 6, paddingBottom: 5, borderRadius: 18, overflow: 'hidden',
               backgroundColor: focused ? (routeDark ? colors.carbon : mock.tint) : 'transparent' }}>
               <View>
                 {options.tabBarIcon?.({ focused, color, size: 22 })}
