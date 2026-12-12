@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { del, get, post } from '@/api/client';
 import { ComplaintSheet } from '@/components/ListingSheets';
-import { Avatar, Button, Loader, T, tabular } from '@/components/ui';
+import { Avatar, Button, Loader, T, tabular, toast } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { money } from '@/lib/format';
 import { useFavorite } from '@/lib/hooks';
@@ -194,6 +194,21 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
     return () => timers.forEach(clearTimeout);
   }, [active, event, reel.id, reel.kind, scale]);
 
+  // «Связаться», а не «Подписаться»: подписка и остальное — уже в чате (макет «Корректировки»).
+  const contact = () => requireAuth(async () => {
+    track('reels_contact', reel.id);
+    if (!reel.listing) {
+      if (reel.author.pro_id) router.push(`/pro/${reel.author.pro_id}`);
+      return;
+    }
+    try {
+      const conversation = await post<{ id: string }>(`/catalog/listings/${reel.listing.id}/chat/`, { reel: reel.id });
+      router.push({ pathname: '/messages/[id]', params: { id: conversation.id } });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Не удалось открыть чат');
+    }
+  }, 'Войдите, чтобы связаться с автором');
+
   const toCard = () => {
     event('to_card');
     track('reels_to_card', reel.id);
@@ -253,13 +268,20 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
         </Pressable>
       </View>
       <View style={{ position: 'absolute', left: 16, right: 80, bottom: 24 }}>
-        <Pressable onPress={() => reel.author.pro_id && router.push(`/pro/${reel.author.pro_id}`)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-          <Avatar name={reel.author.name} initials={reel.author.initials} uri={reel.author.photo} size={40} />
-          <View style={{ marginLeft: 10 }}>
-            <T v="body" weight={600} color={colors.paper} style={st.shadowText}>{reel.author.name}</T>
-            <T v="caption" color={colors.mist}>{reel.author.subtitle}</T>
-          </View>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+          <Pressable onPress={() => reel.author.pro_id && router.push(`/pro/${reel.author.pro_id}`)} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+            <Avatar name={reel.author.name} initials={reel.author.initials} uri={reel.author.photo} size={40} />
+            <View style={{ marginLeft: 10, flexShrink: 1 }}>
+              <T v="body" weight={600} color={colors.paper} numberOfLines={1} style={st.shadowText}>{reel.author.name}</T>
+              <T v="caption" color={colors.mist} numberOfLines={1}>{reel.author.subtitle}</T>
+            </View>
+          </Pressable>
+          {reel.listing || reel.author.pro_id ? (
+            <Pressable onPress={contact} style={st.contact} accessibilityRole="button" accessibilityLabel={`Связаться с ${reel.author.name}`}>
+              <T v="caption" weight={600} color={colors.paper}>Связаться</T>
+            </Pressable>
+          ) : null}
+        </View>
         {reel.listing ? <T v="heading" color={colors.paper} style={tabular}>{money(reel.listing.price, reel.listing.currency)}</T> : null}
         <T v="bodySm" color={colors.paper} numberOfLines={2} style={[st.shadowText, { marginTop: 4 }]}>{reel.caption}</T>
         {reel.listing ? <Button title="Подробнее об объекте" small style={{ marginTop: 12, height: 44 }} onPress={toCard} /> : null}
@@ -326,4 +348,5 @@ const st = StyleSheet.create({
   shadowText: { textShadowColor: colors.overlay, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   side: { position: 'absolute', right: 12, alignItems: 'center', gap: 20 },
   sideBtn: { alignItems: 'center', gap: 4, width: 64 },
+  contact: { marginLeft: 12, height: 30, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
 });

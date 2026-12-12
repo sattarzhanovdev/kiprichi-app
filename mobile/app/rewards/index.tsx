@@ -49,6 +49,7 @@ export default function Wallet() {
 
       <BlockTitle title="Что можно сделать" />
       <View style={{ gap: 8 }}>
+        <NavRow art="bricks" title="Пополнить кошелёк" detail="1 сом = 1 кирпич" onPress={() => router.push('/rewards/topup')} />
         <NavRow art="plans" title="Задания" detail={available.length ? `Доступно: ${available.length}` : 'Новые задания скоро появятся'} badge={available.length || undefined} onPress={() => router.push('/rewards/quests')} />
         <NavRow art="villa" title="Потратить" detail="Поднятие, продвижение, аналитика, слоты" onPress={() => router.push('/rewards/shop')} />
         <NavRow art="woman" title="Пригласить друга" detail="+200 кирпичей за друга" onPress={() => router.push('/rewards/referral')} />

@@ -6,10 +6,12 @@ export type Conversation = {
   listing: {
     id: string; title: string; price: number; currency: string; photo: string | null;
     rooms?: number | null; area?: string | null; floor?: number | null; floors_total?: number | null;
+    category_code?: string | null; category_label?: string; district_name?: string | null;
   } | null;
   can_share_contact: boolean;
   updated_at: string | null;
   unread_count: number;
+  last_message?: string;
 };
 
 export type ChatMessage = {

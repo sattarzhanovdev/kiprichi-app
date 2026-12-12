@@ -314,6 +314,7 @@ class ReelSerializer(serializers.ModelSerializer):
     video_url = serializers.SerializerMethodField()
     poster_url = serializers.SerializerMethodField()
     kind = serializers.CharField(source="media.kind")
+    duration = serializers.FloatField(source="media.duration", read_only=True, default=None)
     author = serializers.SerializerMethodField()
     listing = serializers.SerializerMethodField()
     is_saved = serializers.SerializerMethodField()
@@ -322,7 +323,7 @@ class ReelSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reel
         fields = ["id", "caption", "kind", "video_url", "poster_url", "author", "listing", "views", "saves",
-                  "likes", "is_liked", "status", "rejection_comment", "created_at", "is_saved"]
+                  "likes", "is_liked", "status", "rejection_comment", "created_at", "is_saved", "duration"]
 
     def get_video_url(self, obj):
         m = obj.media

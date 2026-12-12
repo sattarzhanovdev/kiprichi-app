@@ -11,4 +11,5 @@ urlpatterns = [
     path("rewards/items/", views.items),
     path("rewards/redeem/", views.Redeem.as_view()),
     path("rewards/referrals/", views.referrals),
+    path("rewards/topup/", views.topup),
 ]

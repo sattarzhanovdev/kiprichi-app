@@ -32,7 +32,8 @@ export const colors = {
   glass: 'rgba(255,255,255,0.8)',
 } as const;
 
-export const radius = { tag: 6, card: 12, input: 12, button: 12, sheet: 16, avatar: 999 } as const;
+// Скругления по APPLE-STYLE.md: крупные карточки 20–28, кнопки — пилюли.
+export const radius = { tag: 8, card: 20, input: 14, button: 999, sheet: 28, avatar: 999 } as const;
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 24: 24, 32: 32, 48: 48 } as const;
 
 export const font = {
@@ -41,22 +42,51 @@ export const font = {
   semibold: 'Manrope_600SemiBold',
 } as const;
 
+/** Основной шрифт — Gilroy (заголовки, цены, основной текст). Каждому весу — свой файл. */
+export const gilroy = {
+  300: 'Gilroy-Light',
+  400: 'Gilroy-Regular',
+  500: 'Gilroy-Medium',
+  600: 'Gilroy-Semibold',
+  700: 'Gilroy-Bold',
+  800: 'Gilroy-Extrabold',
+} as const;
+export const gilroyFiles = {
+  'Gilroy-Light': require('../../assets/fonts/gilroy/Gilroy-Light_0.ttf'),
+  'Gilroy-Regular': require('../../assets/fonts/gilroy/Gilroy-Regular_0.ttf'),
+  'Gilroy-Medium': require('../../assets/fonts/gilroy/Gilroy-Medium_0.ttf'),
+  'Gilroy-Semibold': require('../../assets/fonts/gilroy/Gilroy-Semibold_0.ttf'),
+  'Gilroy-Bold': require('../../assets/fonts/gilroy/Gilroy-Bold_0.ttf'),
+  'Gilroy-Extrabold': require('../../assets/fonts/gilroy/Gilroy-Extrabold_0.ttf'),
+};
+const GILROY = new Set<string>(Object.values(gilroy));
+export const isGilroy = (family?: string) => !!family && GILROY.has(family);
+/** Файл Gilroy под нужный вес: у кастомного шрифта fontWeight сам начертание не выбирает. */
+export const gilroyFor = (weight?: TextStyle['fontWeight']) => {
+  const w = Number(weight === 'bold' ? 700 : weight === 'normal' || !weight ? 400 : weight);
+  const keys = Object.keys(gilroy).map(Number);
+  const near = keys.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a), 400);
+  return gilroy[near as keyof typeof gilroy];
+};
+
 /**
- * Шкала текста по Apple HIG (iOS text styles). На iOS — системный SF Pro (его веса и оптика),
- * трекинг из таблицы Apple; на Android — системный шрифт без трекинга.
+ * Шкала текста. Основной шрифт — Gilroy (display…body), второстепенный — системный SF Pro (bodySm, caption, micro).
+ * Элементы ритма — по APPLE-STYLE.md: заголовки 600, у SF Pro отрицательный трекинг (только iOS); у Gilroy трекинг 0.
  */
 const ios = Platform.OS === 'ios';
 const style = (fontSize: number, lineHeight: number, fontWeight: TextStyle['fontWeight'], tracking: number, color: string) =>
   ({ fontSize, lineHeight, fontWeight, letterSpacing: ios ? tracking : 0, color });
+const primary = (fontSize: number, lineHeight: number, fontWeight: TextStyle['fontWeight'], color: string) =>
+  ({ fontSize, lineHeight, fontWeight, fontFamily: gilroyFor(fontWeight), letterSpacing: 0, color });
 export const type = {
-  display: style(28, 34, '700', 0.36, colors.ink), // Title 1, bold
-  title: style(22, 28, '700', 0.35, colors.ink), // Title 2, bold — заголовки секций
-  heading: style(20, 25, '600', 0.38, colors.ink), // Title 3
-  subheading: style(17, 22, '600', -0.41, colors.ink), // Headline
-  body: style(16, 21, '400', -0.32, colors.ink), // Callout
-  bodySm: style(15, 20, '400', -0.24, colors.graphite), // Subheadline
-  caption: style(13, 18, '400', -0.08, colors.pewter), // Footnote
-  micro: style(11, 13, '500', 0.07, colors.steel), // Caption 2
+  display: primary(28, 34, '600', colors.ink), // крупный заголовок экрана
+  title: primary(22, 28, '600', colors.ink), // заголовок секции
+  heading: primary(20, 25, '600', colors.ink),
+  subheading: primary(17, 22, '600', colors.ink),
+  body: primary(16, 22, '400', colors.ink),
+  bodySm: style(14, 19, '400', -0.22, colors.graphite), // второстепенный — SF Pro
+  caption: style(12, 16, '400', -0.12, colors.pewter),
+  micro: style(11, 13, '500', -0.1, colors.steel),
 };
 
 export type TypeVariant = keyof typeof type;

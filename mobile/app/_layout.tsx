@@ -16,7 +16,7 @@ import { Banner, ToastHost } from '@/components/ui';
 import { flush, track } from '@/lib/analytics';
 import { useCities } from '@/lib/hooks';
 import { useSession } from '@/stores/session';
-import { colors } from '@/theme/tokens';
+import { colors, gilroyFiles } from '@/theme/tokens';
 
 export const unstable_settings = { anchor: 'index' };
 
@@ -107,6 +107,7 @@ export default function Layout() {
     Manrope_400Regular: require('../assets/fonts/Manrope_400Regular.ttf'),
     Manrope_500Medium: require('../assets/fonts/Manrope_500Medium.ttf'),
     Manrope_600SemiBold: require('../assets/fonts/Manrope_600SemiBold.ttf'),
+    ...gilroyFiles,
   });
   const ready = useSession((s) => s.ready);
   const hydrate = useSession((s) => s.hydrate);

@@ -3,13 +3,13 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ArrowUpRight, Bell, ChevronDown, ChevronRight, Gift, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import React from 'react';
-import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Dimensions, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
 import { ChatBadge, useChatUnread } from '@/components/ChatNotifications';
 import { mock, MockButton } from '@/components/Mockup';
-import { ListingCard } from '@/components/ListingCard';
+import { ComplexCarousel, DealsCard, EditorialCard, FeatureRow, ListingGrid } from '@/components/HomeSections';
 import { Avatar, ErrorState, Skeleton, T, tabular } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { money, num } from '@/lib/format';
@@ -95,7 +95,7 @@ export default function Home() {
           </Pressable>
         </View>
 
-        <T v="display" style={st.greeting}>{firstName ? `Здравствуйте,\n${firstName}!` : 'Найдите свой дом'}</T>
+        <T v="display" style={st.greeting}>{firstName ? `Здравствуйте, ${firstName}!` : 'Найдите свой дом'}</T>
 
         <View style={st.featureGrid}>
           <HomeFeature title="Добавить недвижимость" fallback={require('../../assets/home-features/add.webp')} photo={listings[0]?.photos?.[0]} style={st.featureMain}
@@ -158,30 +158,30 @@ export default function Home() {
 
         {home.isLoading ? <HomeSkeleton /> : home.error ? <ErrorState error={home.error} onRetry={home.refetch} /> : null}
 
-        {(home.data?.blocks || []).map((b: any, idx: number) => {
-          if (b.type === 'listings') {
-            return (
-              <View key={idx} style={{ marginTop: 15 }}>
-                <BlockTitle title={b.title} action="Все" onAction={() => go({ sort: 'new' })} />
+        {(() => {
+          // Порядок как в примере (Figma «Корректировки»): новые предложения → видеообзоры (без изменений) →
+          // карточка дня → новостройки → максимальная скидка → личный риелтор → задания.
+          const blocks: any[] = home.data?.blocks || [];
+          const by = (type: string, code?: string) => blocks.find((b) => b.type === type && (!code || b.code === code));
+          const fresh = by('listings');
+          const reels = by('reels');
+          const complexes = by('complexes');
+          const deals = by('deals');
+          const realtor = by('banner', 'realtor');
+          const quests = by('banner', 'quests');
+          const featured = complexes?.items?.[0];
+          const featuredListing = !featured ? fresh?.items?.[4] ?? fresh?.items?.[0] : null;
+          return <>
+            {fresh?.items?.length ? <View style={st.section}>
+              <BlockTitle title="Новые предложения" action="Все" onAction={() => go({ sort: 'new' })} />
+              <ListingGrid items={fresh.items} />
+            </View> : null}
+
+            {reels ? (
+              <View style={st.section}>
+                <BlockTitle title={reels.title} action="Все" onAction={() => router.push('/reels')} />
                 <FlatList
-                  data={b.items}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(i: any) => i.id}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 16 }}
-                  snapToInterval={CARD_W + 16}
-                  decelerationRate="fast"
-                  renderItem={({ item }) => <ListingCard item={item} width={CARD_W} mockup />}
-                />
-              </View>
-            );
-          }
-          if (b.type === 'reels') {
-            return (
-              <View key={idx} style={{ marginTop: 40 }}>
-                <BlockTitle title={b.title} action="Все" onAction={() => router.push('/reels')} />
-                <FlatList
-                  data={b.items}
+                  data={reels.items}
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   keyExtractor={(i: any) => i.id}
@@ -198,52 +198,46 @@ export default function Home() {
                   )}
                 />
               </View>
-            );
-          }
-          if (b.type === 'complexes') {
-            return (
-              <View key={idx} style={{ marginTop: 40 }}>
-                <BlockTitle title={b.title} action="Все" onAction={() => go({ category: 'new_building' })} />
-                <FlatList
-                  data={b.items}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(i: any) => i.id}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 16 }}
-                  renderItem={({ item }) => (
-                    <Pressable onPress={() => router.push(`/complex/${item.id}`)} style={{ width: 240 }}>
-                      <Image source={{ uri: item.cover_url }} style={{ width: 240, height: 160, borderRadius: radius.card, backgroundColor: colors.fog }} contentFit="cover" />
-                      <T v="subheading" weight={600} style={{ marginTop: 10 }} numberOfLines={1}>{item.name}</T>
-                      <T v="bodySm" numberOfLines={1}>{item.district_name} р-н · {item.deadline}</T>
-                      <T v="bodySm" color={colors.ink} style={tabular}>от {num(item.price_m2_from)} $/м²</T>
-                    </Pressable>
-                  )}
-                />
-              </View>
-            );
-          }
-          if (b.type === 'banner') {
-            const realtor = b.code === 'realtor';
-            return (
-              <Pressable
-                key={idx}
-                onPress={() => (realtor ? requireAuth(() => router.push('/realtor-request'), 'Войдите, чтобы подобрать риелтора') : router.push('/rewards/quests'))}
-                style={[st.banner, !realtor && { backgroundColor: colors.fog }]}
-              >
+            ) : null}
+
+            {featured ? <View style={st.section}>
+              <EditorialCard kicker="Новое предложение" title={featured.name}
+                subtitle={featured.developer ? `Новые квартиры от ${typeof featured.developer === 'string' ? featured.developer : featured.developer?.name}` : featured.address}
+                image={featured.cover_url}
+                chips={[featured.district_name && `${featured.district_name} р-н`, featured.deadline, featured.price_m2_from && `от ${num(featured.price_m2_from)} $/м²`]}
+                onPress={() => router.push(`/complex/${featured.id}`)} />
+            </View> : featuredListing ? <View style={st.section}>
+              <EditorialCard kicker="Новое предложение" title={featuredListing.title || money(featuredListing.price, featuredListing.currency)}
+                subtitle={featuredListing.address} image={featuredListing.photos?.[0]}
+                chips={[money(featuredListing.price, featuredListing.currency), featuredListing.district_name, featuredListing.area && `${num(featuredListing.area)} м²`]}
+                onPress={() => router.push(`/listing/${featuredListing.id}`)} />
+            </View> : null}
+
+            {complexes?.items?.length ? <View style={st.section}>
+              <BlockTitle title={complexes.title} action="Все" onAction={() => go({ category: 'new_building' })} />
+              <ComplexCarousel items={complexes.items} />
+            </View> : null}
+
+            {deals?.items?.length ? <View style={st.section}>
+              <DealsCard kicker={deals.kicker} title={deals.title} items={deals.items} />
+            </View> : null}
+
+            {realtor ? <View style={st.section}>
+              <FeatureRow title="Личный риелтор" subtitle={realtor.subtitle} image={require('../../assets/home-shortcuts/realtor.png')}
+                onPress={() => requireAuth(() => router.push('/realtor-request'), 'Войдите, чтобы подобрать риелтора')} />
+            </View> : null}
+
+            {quests ? (
+              <Pressable onPress={() => router.push('/rewards/quests')} style={[st.banner, { backgroundColor: colors.paper }]}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
-                  <T v="heading" color={realtor ? colors.paper : colors.ink}>{b.title}</T>
-                  <T v="bodySm" color={realtor ? colors.mist : colors.graphite} style={{ marginTop: 4 }}>{b.subtitle}</T>
+                  <T v="heading">{quests.title}</T>
+                  <T v="bodySm" style={{ marginTop: 4 }}>{quests.subtitle}</T>
                 </View>
-                {realtor ? (
-                  <View style={st.bannerBtn}><T v="body" weight={600} color={colors.paper}>{b.action}</T></View>
-                ) : (
-                  <Gift color={colors.ember} size={32} strokeWidth={1.5} />
-                )}
+                <Gift color={colors.ember} size={32} strokeWidth={1.5} />
               </Pressable>
-            );
-          }
-          return null;
-        })}
+            ) : null}
+          </>;
+        })()}
       </ScrollView>
     </View>
   );
@@ -265,7 +259,7 @@ function HomeFeature({ title, photo, fallback, onPress, style }: {
 
 function BlockTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
-    <View style={[st.row, { paddingHorizontal: 16, marginBottom: 16 }]}>
+    <View style={[st.row, { paddingHorizontal: 20, marginBottom: 14 }]}>
       <T v="title" style={{ flex: 1 }}>{title}</T>
       {action ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" style={st.blockAction}>
@@ -294,29 +288,32 @@ const st = StyleSheet.create({
   dot: { position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: 4, backgroundColor: mock.accent },
   chatBadge: { position: 'absolute', top: 0, right: 0 },
   headerIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  greeting: { paddingHorizontal: 24, marginTop: 24, marginBottom: 16 },
+  // «Найдите свой дом»: 24 semibold — спокойнее, но всё ещё старше заголовков секций (22).
+  greeting: { paddingHorizontal: 20, marginTop: 24, marginBottom: 16, fontSize: 24, lineHeight: 29, fontWeight: '600', letterSpacing: Platform.OS === 'ios' ? 0.07 : 0 },
   blockAction: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  // Без теней (APPLE-STYLE.md): отделение — белым на тёплом фоне и тонкой линией.
   headerCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center',
-    shadowColor: colors.abyss, shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  featureGrid: { marginHorizontal: 24, height: 170, flexDirection: 'row', gap: 8 },
-  feature: { justifyContent: 'flex-end', borderRadius: 11, overflow: 'hidden', backgroundColor: mock.track, padding: 10 },
+    borderWidth: StyleSheet.hairlineWidth, borderColor: mock.line },
+  featureGrid: { marginHorizontal: 20, height: 176, flexDirection: 'row', gap: 10 },
+  feature: { justifyContent: 'flex-end', borderRadius: 24, overflow: 'hidden', backgroundColor: mock.track, padding: 14 },
   featureMain: { flex: 1 },
   featureTitle: { textShadowColor: colors.abyss, textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  featureArrow: { position: 'absolute', top: 8, right: 8, width: 23, height: 23, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
-  shortcutRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 24, marginTop: 16 },
-  tile: { flex: 1, minWidth: 0, minHeight: 82, justifyContent: 'space-between', borderRadius: 12, backgroundColor: colors.paper, paddingHorizontal: 5, paddingTop: 7, paddingBottom: 4, overflow: 'hidden' },
+  featureArrow: { position: 'absolute', top: 12, right: 12, width: 23, height: 23, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
+  shortcutRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: 20 },
+  tile: { flex: 1, minWidth: 0, minHeight: 82, justifyContent: 'space-between', borderRadius: 20, backgroundColor: colors.paper, paddingHorizontal: 8, paddingTop: 10, paddingBottom: 4, overflow: 'hidden' },
   tileLabel: { minHeight: 26, paddingHorizontal: 2 },
   tileImage: { position: 'absolute', aspectRatio: 320 / 213 },
   profileArt: { width: 104, left: -29, bottom: -10 },
   b2bArt: { width: 98, left: -27, bottom: -7 },
   realtorArt: { width: 105, left: -33, bottom: -12 },
   bricksArt: { width: 125, left: -35, bottom: -17 },
-  searchBar: { minHeight: 46, borderRadius: 24, marginHorizontal: 24, marginTop: 18, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  searchBar: { minHeight: 46, borderRadius: 23, marginHorizontal: 20, marginTop: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: mock.line, backgroundColor: colors.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   filter: { width: 29, height: 29, borderRadius: 15, borderWidth: StyleSheet.hairlineWidth, borderColor: mock.line, alignItems: 'center', justifyContent: 'center' },
-  notifications: { marginTop: 16, paddingHorizontal: 24 },
-  noticeIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: mock.tint, alignItems: 'center', justifyContent: 'center' },
+  notifications: { marginTop: 20, paddingHorizontal: 20 },
+  noticeIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: mock.tint, alignItems: 'center', justifyContent: 'center' },
   reel: { width: 132, height: 220, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.carbon },
   reelShade: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay, opacity: 0.6 },
-  banner: { marginHorizontal: 16, marginTop: 32, borderRadius: 20, backgroundColor: colors.abyss, padding: 22, flexDirection: 'row', alignItems: 'center' },
+  section: { marginTop: 36 },
+  banner: { marginHorizontal: 20, marginTop: 36, borderRadius: 28, backgroundColor: colors.abyss, padding: 22, flexDirection: 'row', alignItems: 'center' },
   bannerBtn: { borderWidth: 1, borderColor: colors.graphite, borderRadius: radius.button, paddingHorizontal: 20, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

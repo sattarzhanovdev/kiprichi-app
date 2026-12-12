@@ -29,7 +29,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, inputType, radius, type, TypeVariant } from '@/theme/tokens';
+import { colors, gilroyFor, inputType, isGilroy, radius, type, TypeVariant } from '@/theme/tokens';
 import RA, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { Pressable } from './Pressable';
@@ -48,13 +48,10 @@ export function T({ v = 'body', color, center, style, weight, ...rest }: TextPro
   v?: TypeVariant; color?: string; center?: boolean; weight?: 400 | 500 | 600 | 700;
 }) {
   const wf = weight ? { fontWeight: String(weight) as TextStyle['fontWeight'] } : null;
-  return (
-    <Text
-      maxFontSizeMultiplier={textScaleLimit}
-      {...rest}
-      style={[type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style]}
-    />
-  );
+  const flat = StyleSheet.flatten([type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style]) as TextStyle;
+  // Gilroy: вес выбираем файлом шрифта (Gilroy-Semibold и т.д.), а не fontWeight — иначе iOS подменит начертание.
+  const final = isGilroy(flat.fontFamily) ? { ...flat, fontFamily: gilroyFor(flat.fontWeight), fontWeight: undefined } : flat;
+  return <Text maxFontSizeMultiplier={textScaleLimit} {...rest} style={final} />;
 }
 
 export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
@@ -170,13 +167,16 @@ type InputProps = TextInputProps & { label?: string; error?: string; prefix?: Re
 export function Input({ label, error, prefix, suffix, hint, style, fieldStyle, ...rest }: InputProps) {
   const [focus, setFocus] = React.useState(false);
   const doneId = useDoneBarId();
+  const ref = React.useRef<React.ComponentRef<typeof NativeTextInput>>(null);
   return (
     <View style={{ marginBottom: 16 }}>
       {label ? <T v="bodySm" weight={500} color={colors.ink} style={{ marginBottom: 8 }}>{label}</T> : null}
-      <View style={[s.input, rest.multiline && { height: undefined, minHeight: 104, alignItems: 'flex-start', paddingVertical: 14 },
+      {/* Касание в любом месте поля ставит курсор: раньше у многострочного поля работала только первая строка. */}
+      <Pressable feedback="none" accessible={false} onPress={() => ref.current?.focus()} style={[s.input, rest.multiline && { height: undefined, minHeight: 104, alignItems: 'flex-start', paddingVertical: 14 },
         fieldStyle, focus && { borderColor: colors.ink }, !!error && { borderColor: colors.danger }]}>
         {prefix}
         <TextInput
+          ref={ref}
           placeholderTextColor={colors.steel}
           onFocus={(e) => { setFocus(true); rest.onFocus?.(e); }}
           onBlur={(e) => { setFocus(false); rest.onBlur?.(e); }}
@@ -187,7 +187,7 @@ export function Input({ label, error, prefix, suffix, hint, style, fieldStyle, .
           {...rest}
         />
         {suffix}
-      </View>
+      </Pressable>
       <KeyboardDoneBar id={doneId} />
       {error ? <T v="caption" color={colors.danger} style={{ marginTop: 4 }}>{error}</T> : hint ? <T v="caption" style={{ marginTop: 4 }}>{hint}</T> : null}
     </View>

@@ -201,7 +201,38 @@ def catalog_home(request):
         elif code == "quests_banner" and request.user.is_authenticated:
             blocks.append({"type": "banner", "code": "quests", "title": titles.get(code, "Получите кирпичи"),
                            "subtitle": "Выполняйте задания и тратьте бонусы на продвижение", "action": "Задания"})
+    if "deals" not in codes:
+        deals = _deals_block(base, c)
+        if deals:
+            blocks.append(deals)
     return Response({"blocks": blocks})
+
+
+def _deals_block(base, c, limit=5):
+    """«Максимальная скидка»: объявления, где последняя смена цены — снижение, по величине скидки."""
+    drops = {}
+    rows = (PriceHistory.objects.filter(listing__in=base).order_by("listing_id", "-created_at")
+            .values("listing_id", "old_price", "new_price")[:500])
+    for r in rows:
+        if r["listing_id"] in drops:
+            continue
+        drops[r["listing_id"]] = r
+    best = sorted(((lid, r) for lid, r in drops.items() if r["old_price"] and r["new_price"] < r["old_price"]),
+                  key=lambda x: (x[1]["old_price"] - x[1]["new_price"]) / x[1]["old_price"], reverse=True)[:limit]
+    if not best:
+        return None
+    by_id = {str(x.id): x for x in base.filter(id__in=[lid for lid, _ in best])}
+    items = []
+    for lid, r in best:
+        listing = by_id.get(str(lid))
+        if not listing:
+            continue
+        item = ListingCardSerializer(listing, context=c).data
+        item["old_price"] = str(r["old_price"])
+        item["discount_pct"] = int(round((r["old_price"] - r["new_price"]) / r["old_price"] * 100))
+        items.append(item)
+    return {"type": "deals", "code": "deals", "kicker": "Выгодно сейчас", "title": "Максимальная скидка",
+            "items": items} if items else None
 
 
 # ===================== ЖК и профили =====================
@@ -262,6 +293,9 @@ def pro_detail(request, pk):
         "reviews_count": pro.reviews_count, "since": pro.account.date_joined.date(), "verified": True,
         "phone": pro.public_phone, "whatsapp": pro.whatsapp, "telegram": pro.telegram,
         "listings_count": listings.count(), "is_favorite": is_fav,
+        # «Продано: N объектов» в профиле — закрытые сделки (продано или сдано).
+        "sold_count": Listing.objects.filter(Q(author_pro=pro) | Q(author=pro.account),
+                                             property__business_status__in=["SOLD", "RENTED"]).count(),
         "listings": ListingCardSerializer(listings[:20], many=True, context=ctx(request)).data,
         "reels": ReelSerializer(reels[:12], many=True, context=ctx(request)).data,
     })
@@ -431,12 +465,15 @@ class HistoryView(APIView):
     permission_classes = [IsAuthenticatedActive]
 
     def get(self, request):
-        ids = list(ViewHistory.objects.filter(account=request.user).values_list("listing_id", flat=True)[:100])
-        order = {str(i): n for n, i in enumerate(ids)}
-        items = sorted(Listing.objects.filter(pk__in=ids).select_related("district", "category"),
+        rows = list(ViewHistory.objects.filter(account=request.user).values_list("listing_id", "viewed_at")[:100])
+        order = {str(i): n for n, (i, _) in enumerate(rows)}
+        viewed = {str(i): at for i, at in rows}
+        items = sorted(Listing.objects.filter(pk__in=order.keys()).select_related("district", "category"),
                        key=lambda l: order[str(l.id)])
-        return Response({"results": ListingCardSerializer(items, many=True, context=ctx(request)).data,
-                         "next": None, "previous": None})
+        data = ListingCardSerializer(items, many=True, context=ctx(request)).data
+        for item in data:
+            item["viewed_at"] = viewed.get(str(item["id"]))  # для фильтра «дата и период» в приложении
+        return Response({"results": data, "next": None, "previous": None})
 
     def delete(self, request):
         ViewHistory.objects.filter(account=request.user).delete()

@@ -11,7 +11,7 @@ from uuid import uuid4
 import pypdfium2 as pdfium
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -80,12 +80,22 @@ def conversation_data(conversation, request):
         "listing": {
             "id": listing.id, "title": listing.title, "price": listing.price, "currency": listing.currency,
             "rooms": listing.rooms, "area": listing.area, "floor": listing.floor, "floors_total": listing.floors_total,
+            "category_code": listing.category.code if listing.category_id else None,
+            "category_label": (listing.category.names or {}).get("ru", "") if listing.category_id else "",
+            "district_name": listing.district.name() if listing.district_id else None,
             "photo": next((media_url(request, item)["url"] for item in listing.public_media if item.get("kind") == "photo"), None),
         } if listing else None,
         "can_share_contact": listing is not None and conversation.buyer_id == request.user.id and not conversation.lead_id and listing.author_pro_id is not None,
         "updated_at": conversation.last_message_at,
         "unread_count": getattr(conversation, "unread_count", 0),
+        "last_message": _preview(getattr(conversation, "last_text", None), getattr(conversation, "last_kind", None)),
     }
+
+
+def _preview(text, kind):
+    if text:
+        return text[:140]
+    return {"image": "Фото", "video": "Видео", "audio": "Голосовое сообщение", "file": "Файл"}.get(kind or "", "")
 
 
 def display_filename(name):
@@ -114,9 +124,11 @@ def inbox(request):
     if listing_id:
         listing_id = serializers.UUIDField().run_validation(listing_id)
         conversations = conversations.filter(listing_id=listing_id, seller=request.user)
+    last = ChatMessage.objects.filter(conversation=OuterRef("pk")).order_by("-created_at")
     conversations = conversations.annotate(unread_count=Count(
         "messages", filter=Q(messages__read_at__isnull=True) & ~Q(messages__sender=request.user),
-    ))
+    ), last_text=Subquery(last.values("text")[:1]), last_kind=Subquery(last.values("kind")[:1]))
+    conversations = conversations.select_related("listing__category", "listing__district")
     return Response([conversation_data(item, request) for item in conversations.order_by("-last_message_at")[:100]])
 
 

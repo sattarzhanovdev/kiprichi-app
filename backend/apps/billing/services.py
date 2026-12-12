@@ -96,6 +96,12 @@ def create_order(account, workspace, product_code=None, plan_code=None, period=1
             if amount is None or not (Decimal("100") <= Decimal(amount) <= Decimal("500000")):
                 raise ApiError("validation_error", "Сумма пополнения — от 100 до 500 000 сом", 400)
             amount, title = Decimal(amount).quantize(Decimal("0.01")), "Пополнение баланса"
+        elif product.code == "bricks_topup":
+            # Кошелёк «кирпичей» у любого пользователя: 1 сом = 1 кирпич.
+            if amount is None or not (Decimal("100") <= Decimal(amount) <= Decimal("500000")):
+                raise ApiError("validation_error", "Сумма пополнения — от 100 до 500 000 сом", 400)
+            amount = Decimal(amount).quantize(Decimal("1"))
+            title = f"Пополнение кошелька · {amount:.0f} кирпичей"
         else:
             amount, title = product.price, tr(product.names)
         if product.code == "analytics_report":
@@ -176,6 +182,15 @@ def grant(order: Order):
         from apps.exchange.services import credit_topup
 
         credit_topup(order)
+        audit("order.paid", order, None, None, {"status": "PAID"})
+        return
+    if code == "bricks_topup":
+        from apps.rewards.services import post_entry
+
+        bricks = int(order.amount)
+        post_entry(order.account, bricks, "TOPUP", f"bricks_topup:{order.id}", title="Пополнение кошелька",
+                   reference=order)
+        notify(order.account, "payment_ok", "Кошелёк пополнен", f"+{bricks} кирпичей", "/rewards")
         audit("order.paid", order, None, None, {"status": "PAID"})
         return
     if code == "analytics_report":

@@ -116,3 +116,22 @@ def referrals(request):
         "items": [{"name": (r.referee.name or "Новый пользователь").split(" ")[0], "status": r.status,
                    "created_at": r.created_at} for r in refs[:50]],
     })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticatedActive])
+def topup(request):
+    """Пополнение кошелька «кирпичей» деньгами: 1 сом = 1 кирпич. Начисление — только после оплаты (webhook)."""
+    from decimal import Decimal, InvalidOperation
+
+    from apps.billing.services import create_order
+
+    try:
+        amount = Decimal(str(request.data.get("amount")))
+    except (InvalidOperation, TypeError):
+        raise ApiError("validation_error", "Укажите сумму", 400)
+    order = create_order(request.user, None, product_code="bricks_topup", amount=amount,
+                         idempotency_key=request.headers.get("Idempotency-Key"),
+                         return_url=request.data.get("return_url", ""))
+    return Response({"order_id": str(order.id), "amount": str(order.amount), "bricks": int(order.amount),
+                     "payment_url": getattr(order, "payment_url", None)}, status=201)

@@ -8,7 +8,7 @@ User = settings.AUTH_USER_MODEL
 
 class LedgerEntry(BaseModel):
     """Неизменяемый журнал «кирпичей». Баланс меняется только новой записью."""
-    KINDS = [(k, k) for k in ["TASK", "REFERRAL", "PROMO", "COMPENSATION", "SPEND", "REFUND", "REVERSAL", "EXPIRE"]]
+    KINDS = [(k, k) for k in ["TASK", "REFERRAL", "PROMO", "COMPENSATION", "SPEND", "REFUND", "REVERSAL", "EXPIRE", "TOPUP"]]
     account = models.ForeignKey(User, on_delete=models.PROTECT, related_name="ledger")
     amount = models.IntegerField()
     kind = models.CharField(max_length=14, choices=KINDS)
