@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { ArrowUpRight, Bell, ChevronDown, Gift, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
+import { ArrowUpRight, Bell, ChevronDown, ChevronRight, Gift, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import React from 'react';
 import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,11 +86,11 @@ export default function Home() {
           </Pressable>
           <View style={{ flex: 1 }} />
           <Pressable style={st.headerIcon} accessibilityLabel={unreadMessages ? `Сообщения, непрочитанных: ${unreadMessages}` : 'Сообщения'} onPress={() => router.push('/messages')}>
-            <MessageSquare color={colors.ink} size={23} strokeWidth={1.65} />
+            <View style={st.headerCircle}><MessageSquare color={colors.ink} size={18} strokeWidth={1.8} /></View>
             <View style={st.chatBadge}><ChatBadge count={unreadMessages} /></View>
           </Pressable>
-          <Pressable onPress={() => requireAuth(() => router.push('/notifications'), 'Войдите, чтобы видеть уведомления')} style={{ marginLeft: 16, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Уведомления">
-            <View style={st.bell}><Bell color={mock.accent} size={17} strokeWidth={1.6} /></View>
+          <Pressable onPress={() => requireAuth(() => router.push('/notifications'), 'Войдите, чтобы видеть уведомления')} style={[st.headerIcon, { marginLeft: 10 }]} accessibilityLabel="Уведомления">
+            <View style={st.headerCircle}><Bell color={colors.ink} size={18} strokeWidth={1.8} /></View>
             {unread.data ? <View style={st.dot} /> : null}
           </Pressable>
         </View>
@@ -179,7 +179,7 @@ export default function Home() {
           if (b.type === 'reels') {
             return (
               <View key={idx} style={{ marginTop: 40 }}>
-                <BlockTitle title={b.title} action="Смотреть" onAction={() => router.push('/reels')} />
+                <BlockTitle title={b.title} action="Все" onAction={() => router.push('/reels')} />
                 <FlatList
                   data={b.items}
                   horizontal
@@ -258,7 +258,7 @@ function HomeFeature({ title, photo, fallback, onPress, style }: {
       {photo ? <Image source={photo} recyclingKey={photo} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrimSoft }]} />
       <View style={st.featureArrow}><ArrowUpRight size={13} color={colors.paper} /></View>
-      <T v="bodySm" weight={600} color={colors.paper} style={st.featureTitle}>{title}</T>
+      <T v="subheading" weight={600} color={colors.paper} style={st.featureTitle}>{title}</T>
     </Pressable>
   );
 }
@@ -266,8 +266,13 @@ function HomeFeature({ title, photo, fallback, onPress, style }: {
 function BlockTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={[st.row, { paddingHorizontal: 16, marginBottom: 16 }]}>
-      <T v="title" style={{ flex: 1, fontSize: 19, lineHeight: 25 }}>{title}</T>
-      {action ? <Pressable onPress={onAction} hitSlop={8}><T v="body" weight={500} style={{ fontSize: 17 }}>{action}</T></Pressable> : null}
+      <T v="title" style={{ flex: 1 }}>{title}</T>
+      {action ? (
+        <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" style={st.blockAction}>
+          <T v="body" weight={500} color={mock.accent}>{action}</T>
+          <ChevronRight size={17} strokeWidth={2.2} color={mock.accent} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -286,10 +291,13 @@ function HomeSkeleton() {
 const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   bell: { width: 31, height: 31, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: mock.accent, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: mock.accent },
+  dot: { position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: 4, backgroundColor: mock.accent },
   chatBadge: { position: 'absolute', top: 0, right: 0 },
-  headerIcon: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
-  greeting: { paddingHorizontal: 24, marginTop: 27, marginBottom: 16, fontSize: 34, lineHeight: 36 },
+  headerIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  greeting: { paddingHorizontal: 24, marginTop: 24, marginBottom: 16 },
+  blockAction: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  headerCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center',
+    shadowColor: colors.abyss, shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   featureGrid: { marginHorizontal: 24, height: 170, flexDirection: 'row', gap: 8 },
   feature: { justifyContent: 'flex-end', borderRadius: 11, overflow: 'hidden', backgroundColor: mock.track, padding: 10 },
   featureMain: { flex: 1 },

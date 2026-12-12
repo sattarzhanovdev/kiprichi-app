@@ -29,7 +29,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, font, inputType, radius, type, TypeVariant } from '@/theme/tokens';
+import { colors, inputType, radius, type, TypeVariant } from '@/theme/tokens';
 import RA, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { Pressable } from './Pressable';
@@ -45,9 +45,9 @@ export const TextInput = React.forwardRef<React.ComponentRef<typeof NativeTextIn
 
 // ---------- Typography ----------
 export function T({ v = 'body', color, center, style, weight, ...rest }: TextProps & {
-  v?: TypeVariant; color?: string; center?: boolean; weight?: 400 | 500 | 600;
+  v?: TypeVariant; color?: string; center?: boolean; weight?: 400 | 500 | 600 | 700;
 }) {
-  const wf = weight ? { fontFamily: weight === 600 ? font.semibold : weight === 500 ? font.medium : font.regular } : null;
+  const wf = weight ? { fontWeight: String(weight) as TextStyle['fontWeight'] } : null;
   return (
     <Text
       maxFontSizeMultiplier={textScaleLimit}

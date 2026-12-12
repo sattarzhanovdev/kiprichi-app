@@ -1,3 +1,5 @@
+import { Platform, type TextStyle } from 'react-native';
+
 /** Дизайн-токены «Кирпичи» (ТЗ 6.2–6.3, по DESIGN.md с исправлениями). Магические цвета в экранах запрещены. */
 export const colors = {
   ember: '#E98936', // единственный акцент (макет): primary-кнопка, активный таб, индикатор вкладки
@@ -39,17 +41,23 @@ export const font = {
   semibold: 'Manrope_600SemiBold',
 } as const;
 
-/** Мобильная шкала (ТЗ 6.3). letterSpacing = size × em. */
+/**
+ * Шкала текста по Apple HIG (iOS text styles). На iOS — системный SF Pro (его веса и оптика),
+ * трекинг из таблицы Apple; на Android — системный шрифт без трекинга.
+ */
+const ios = Platform.OS === 'ios';
+const style = (fontSize: number, lineHeight: number, fontWeight: TextStyle['fontWeight'], tracking: number, color: string) =>
+  ({ fontSize, lineHeight, fontWeight, letterSpacing: ios ? tracking : 0, color });
 export const type = {
-  display: { fontSize: 32, lineHeight: 36, fontFamily: font.semibold, letterSpacing: -0.8, color: colors.ink },
-  title: { fontSize: 24, lineHeight: 32, fontFamily: font.semibold, letterSpacing: -0.24, color: colors.ink },
-  heading: { fontSize: 20, lineHeight: 28, fontFamily: font.semibold, letterSpacing: -0.2, color: colors.ink },
-  subheading: { fontSize: 17, lineHeight: 24, fontFamily: font.medium, letterSpacing: -0.17, color: colors.ink },
-  body: { fontSize: 16, lineHeight: 24, fontFamily: font.regular, letterSpacing: -0.16, color: colors.ink },
-  bodySm: { fontSize: 14, lineHeight: 20, fontFamily: font.regular, letterSpacing: -0.14, color: colors.graphite },
-  caption: { fontSize: 12, lineHeight: 18, fontFamily: font.medium, letterSpacing: -0.12, color: colors.pewter },
-  micro: { fontSize: 10, lineHeight: 14, fontFamily: font.semibold, letterSpacing: 0, color: colors.steel },
-} as const;
+  display: style(28, 34, '700', 0.36, colors.ink), // Title 1, bold
+  title: style(22, 28, '700', 0.35, colors.ink), // Title 2, bold — заголовки секций
+  heading: style(20, 25, '600', 0.38, colors.ink), // Title 3
+  subheading: style(17, 22, '600', -0.41, colors.ink), // Headline
+  body: style(16, 21, '400', -0.32, colors.ink), // Callout
+  bodySm: style(15, 20, '400', -0.24, colors.graphite), // Subheadline
+  caption: style(13, 18, '400', -0.08, colors.pewter), // Footnote
+  micro: style(11, 13, '500', 0.07, colors.steel), // Caption 2
+};
 
 export type TypeVariant = keyof typeof type;
 
