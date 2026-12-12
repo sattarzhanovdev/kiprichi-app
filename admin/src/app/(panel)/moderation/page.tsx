@@ -59,16 +59,16 @@ function Listings() {
   return (
     <div className="grid grid-cols-[380px_1fr] gap-6">
       <div>
-        <div className="mb-3 flex gap-2">
+        <div className="mb-4 flex gap-2">
           <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[["PENDING", "На модерации"], ["PUBLISHED", "Опубликованные"], ["REJECTED", "Отклонённые"], ["PAUSED", "Снятые"]]} />
-          <input placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} className="h-10 w-40 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
+          <input placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} className="field w-40 px-3" />
         </div>
         {list.loading && !list.items.length ? <Spinner /> : !list.items.length ? <Empty text="Очередь пуста" /> : (
           <div className="space-y-2">
             {list.items.map((l) => (
-              <button key={l.id} onClick={() => setSel(l)} className={`flex w-full gap-3 rounded-card border p-2 text-left ${sel?.id === l.id ? "border-ember bg-ember-tint/40" : "border-mist hover:bg-fog"}`}>
+              <button key={l.id} onClick={() => setSel(l)} className={`flex w-full gap-3 rounded-card border p-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 ${sel?.id === l.id ? "border-ember/50 bg-ember-tint shadow-[0_0_0_3px_rgba(233,137,54,0.12)]" : "border-line-soft bg-paper shadow-card hover:border-line"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={l.media[0]?.url} alt="" className="h-16 w-20 shrink-0 rounded-lg bg-fog object-cover" />
+                <img src={l.media[0]?.url} alt="" className="h-16 w-20 shrink-0 rounded-[10px] bg-fog object-cover" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{l.title}</div>
                   <div className="tabular text-sm">{money(l.price, l.currency)}</div>
@@ -89,9 +89,9 @@ function Listings() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2"><Status s={sel.status} />{sel.is_verified ? <Badge tone="ember">Проверенный автор</Badge> : null}</div>
-                <h2 className="mt-2 text-2xl font-semibold">{sel.title}</h2>
-                <div className="text-graphite">{sel.category_name} · {sel.deal_type_name} · {[sel.city, sel.district ? `${sel.district} р-н` : null, sel.address].filter(Boolean).join(", ")}</div>
-                <Link href={`/listings/${sel.id}`} className="mt-1 inline-block text-sm font-medium text-ember hover:underline">Открыть полную страницу объекта →</Link>
+                <h2 className="mt-2.5 text-[22px] font-semibold leading-7">{sel.title}</h2>
+                <div className="mt-1 text-sm text-pewter">{sel.category_name} · {sel.deal_type_name} · {[sel.city, sel.district ? `${sel.district} р-н` : null, sel.address].filter(Boolean).join(", ")}</div>
+                <Link href={`/listings/${sel.id}`} className="mt-1 inline-block text-sm font-medium text-ember-ink transition-opacity hover:opacity-75">Открыть полную страницу объекта ›</Link>
               </div>
               <div className="text-right">
                 <div className="tabular text-2xl font-semibold">{money(sel.price, sel.currency)}</div>
@@ -99,31 +99,31 @@ function Listings() {
               </div>
             </div>
             {sel.flags.length ? (
-              <div className="mt-4 rounded-card bg-warning-tint p-3 text-sm text-warning">
+              <div className="mt-4 rounded-xl bg-warning-tint px-4 py-3 text-sm text-warning">
                 <b>Автопроверка:</b> {sel.flags.map((f: string) => FLAGS[f] || f).join(", ")}
               </div>
             ) : null}
             <div className="mt-4 grid grid-cols-4 gap-2">
               {sel.media.map((m: any) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <a key={m.id} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt="" className={`aspect-[4/3] w-full rounded-lg bg-fog ${m.kind === "plan" ? "object-contain" : "object-cover"}`} /></a>
+                <a key={m.id} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt="" className={`aspect-[4/3] w-full rounded-[10px] bg-fog transition-opacity hover:opacity-90 ${m.kind === "plan" ? "object-contain" : "object-cover"}`} /></a>
               ))}
             </div>
             <p className="mt-4 whitespace-pre-line text-sm">{sel.description || <span className="text-steel">Без описания</span>}</p>
             <div className="mt-4 grid grid-cols-3 gap-x-6 gap-y-1 text-sm">
               {(sel.attributes_list || []).map((a: any) => (
-                <div key={a.label} className="flex justify-between gap-3 border-b border-fog py-1.5"><span className="text-graphite">{a.label}</span><span className="text-right">{a.value}</span></div>
+                <div key={a.label} className="flex justify-between gap-3 border-b border-hairline py-1.5"><span className="text-graphite">{a.label}</span><span className="text-right">{a.value}</span></div>
               ))}
             </div>
-            <div className="mt-4 rounded-card bg-fog p-3 text-sm">
-              <Link href={`/users/${sel.author.id}`} className="font-semibold hover:text-ember">{sel.author.name}</Link> · {sel.author.phone} · {sel.author.type}
+            <div className="mt-5 rounded-xl bg-fog px-4 py-3 text-sm">
+              <Link href={`/users/${sel.author.id}`} className="font-semibold transition-colors hover:text-ember-ink">{sel.author.name}</Link> · {sel.author.phone} · {sel.author.type}
               <div className="mt-1 text-graphite">Всего объявлений: {sel.author_listings} · отклонено: {sel.author_rejected} · жалоб на это объявление: {sel.complaints}</div>
               <div className="text-xs text-pewter">Отправлено {fmtDate(sel.submitted_at)}</div>
             </div>
             <ErrorBox error={error} />
             {sel.status === "PENDING" ? (
               <div className="mt-5 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   <Select value={reason} onChange={(e) => setReason(e.target.value)} options={[["", "Причина отказа…"], ...((reasons.data || []).map((r: any) => [r.code, r.name]) as [string, string][])]} />
                   <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Комментарий автору (необязательно)" className="min-h-10" />
                 </div>
@@ -166,16 +166,16 @@ function Reels() {
           {list.items.map((r) => (
             <Card key={r.id} className="p-3">
               {r.kind === "video" ? (
-                <video src={r.url} poster={r.poster} controls className="aspect-[9/16] w-full rounded-lg bg-carbon object-cover" />
+                <video src={r.url} poster={r.poster} controls className="aspect-[9/16] w-full rounded-[10px] bg-carbon object-cover" />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={r.url} alt="" className="aspect-[9/16] w-full rounded-lg bg-carbon object-cover" />
+                <img src={r.url} alt="" className="aspect-[9/16] w-full rounded-[10px] bg-carbon object-cover" />
               )}
-              <div className="mt-2 text-sm font-medium">{r.caption || "Без подписи"}</div>
+              <div className="mt-3 text-sm font-medium">{r.caption || "Без подписи"}</div>
               <div className="text-xs text-pewter">{r.author.name} · {r.listing?.title || "без объекта"} · {fmtDate(r.created_at)}</div>
               {status === "PENDING" ? (
                 <>
-                  <input value={comment[r.id] || ""} onChange={(e) => setComment({ ...comment, [r.id]: e.target.value })} placeholder="Комментарий" className="mt-2 h-9 w-full rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
+                  <input value={comment[r.id] || ""} onChange={(e) => setComment({ ...comment, [r.id]: e.target.value })} placeholder="Комментарий" className="mt-2 field w-full px-3" />
                   <div className="mt-2 flex gap-2">
                     <Button size="sm" onClick={() => act(r, "approve")}>Опубликовать</Button>
                     <Button size="sm" variant="danger" onClick={() => act(r, "reject")}>Отклонить</Button>

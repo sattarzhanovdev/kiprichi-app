@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import { get } from '@/api/client';
 import { Art, ArtEmpty, BlockTitle, Panel } from '@/components/MockKit';
 import { Button, Header, KV, Loader, Screen, T, toast } from '@/components/ui';
 import { date } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const ST: Record<string, string> = { REGISTERED: 'Зарегистрировался', QUALIFIED: 'Выполнил условие', REWARDED: 'Награда начислена', BLOCKED: 'Отклонено' };
 

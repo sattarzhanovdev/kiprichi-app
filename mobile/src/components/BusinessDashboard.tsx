@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Href, useRouter } from 'expo-router';
 import { ArrowUpRight } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
@@ -16,6 +16,7 @@ import { num, plural, STAGES } from '@/lib/format';
 import { useMe, useUnread } from '@/lib/hooks';
 import { BusinessRole, useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
+import { Pressable } from './Pressable';
 
 type CompanyRole = Exclude<BusinessRole, 'REALTOR'>;
 export type DevelopmentProject = {

@@ -1,15 +1,18 @@
 import React, { Children, forwardRef, isValidElement, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import NativeMap, { Circle, Marker, MapViewProps, MapMarkerProps, Region } from 'react-native-maps';
 import { WebView } from 'react-native-webview';
+import { Circle as YaCircle, Marker as YaMarker, Yamap, YamapInstance, type YamapRef } from 'react-native-yamap-plus';
+
+import { API_URL } from '@/api/client';
 
 import { T } from './ui';
 
 export { Circle };
 export type MapHandle = { animateToRegion: (region: Region, duration?: number) => void };
 
-type PriceMarkerProps = MapMarkerProps & { mapLabel?: string; mapActive?: boolean };
-export function PropertyMarker({ mapLabel: _label, mapActive: _active, ...props }: PriceMarkerProps) {
+type PriceMarkerProps = MapMarkerProps & { mapLabel?: string; mapActive?: boolean; mapGrouped?: boolean };
+export function PropertyMarker({ mapLabel: _label, mapActive: _active, mapGrouped: _grouped, ...props }: PriceMarkerProps) {
   return <Marker {...props} />;
 }
 
@@ -73,7 +76,19 @@ type MapProps = Pick<MapViewProps, 'style' | 'children' | 'initialRegion' | 'onR
   | 'pointerEvents' | 'scrollEnabled' | 'zoomEnabled' | 'rotateEnabled' | 'pitchEnabled' | 'showsBuildings' | 'showsCompass'>;
 const script = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
 
+/** Ключ Яндекс MapKit. Без ключа остаются прежние карты (Apple / OpenStreetMap). */
+const YANDEX_KEY = process.env.EXPO_PUBLIC_YANDEX_MAPKIT_KEY || '';
+let yandexReady = false;
+function yandexEnabled() {
+  if (!YANDEX_KEY) return false;
+  if (!yandexReady) {
+    try { YamapInstance.init(YANDEX_KEY); yandexReady = true; } catch { return false; }
+  }
+  return true;
+}
+
 export const PropertyMap = forwardRef<MapHandle, MapProps>(function PropertyMap(props, ref) {
+  if (yandexEnabled()) return <YandexMap {...props} ref={ref} />;
   if (Platform.OS === 'android') return <AndroidMap {...props} ref={ref} />;
   return <NativeMap {...props} ref={ref as React.Ref<NativeMap>} />;
 });
@@ -149,3 +164,75 @@ const AndroidMap = forwardRef<MapHandle, MapProps>(function AndroidMap(props, re
     </View>
   );
 });
+
+// ---------------- Яндекс MapKit ----------------
+// Пересчёт «регион с дельтами» ⇄ «центр + zoom» (веб-меркатор, тайл 256 точек).
+const zoomFor = (region: Region, width: number) =>
+  Math.max(2, Math.min(19, Math.log2((360 * (width / 256)) / Math.max(region.longitudeDelta, 1e-6))));
+const regionFor = (lat: number, lon: number, zoom: number, width: number, height: number): Region => {
+  const longitudeDelta = (360 * (width / 256)) / 2 ** zoom;
+  return { latitude: lat, longitude: lon, longitudeDelta, latitudeDelta: longitudeDelta * (height / width) * Math.cos((lat * Math.PI) / 180) };
+};
+
+/** MapKit рисует метку только из картинки: PNG в стиле PriceMarker рисует сервер (в 3x; MapKit сам делит на плотность экрана). */
+const pinUri = (m: PriceMarkerProps) => {
+  const style = !m.mapLabel ? 'pin' : m.mapGrouped ? 'group' : m.mapActive ? 'active' : 'price';
+  return `${API_URL}/api/v1/geo/map-pin.png?style=${style}&label=${encodeURIComponent(m.mapLabel ?? '')}`;
+};
+
+const YandexMap = forwardRef<MapHandle, MapProps>(function YandexMap(props, ref) {
+  const map = useRef<YamapRef>(null);
+  const size = useRef({ width: 390, height: 300 });
+  const locked = props.scrollEnabled === false;
+
+  useImperativeHandle(ref, () => ({
+    animateToRegion(region, duration = 300) {
+      map.current?.setCenter({ lat: region.latitude, lon: region.longitude }, zoomFor(region, size.current.width), 0, 0, duration / 1000);
+    },
+  }), []);
+
+  const markers: PriceMarkerProps[] = [];
+  const circles: { center: { latitude: number; longitude: number }; radius: number; strokeColor?: string; fillColor?: string; strokeWidth?: number }[] = [];
+  Children.forEach(props.children, (child) => {
+    if (isValidElement<PriceMarkerProps>(child) && child.type === PropertyMarker) markers.push(child.props);
+    else if (isValidElement<(typeof circles)[number]>(child) && child.type === Circle) circles.push(child.props);
+  });
+  // Яндекс не умеет перетаскивать метки: «перетаскиваемая» метка переносится нажатием на карту.
+  const draggable = markers.find((m) => m.draggable);
+  const pointEvent = (lat: number, lon: number) => ({ nativeEvent: { coordinate: { latitude: lat, longitude: lon } } });
+  const start = props.initialRegion;
+
+  return (
+    <View style={props.style} pointerEvents={props.pointerEvents}
+      onLayout={(e: LayoutChangeEvent) => { size.current = { width: e.nativeEvent.layout.width || 390, height: e.nativeEvent.layout.height || 300 }; }}>
+      <Yamap ref={map} style={StyleSheet.absoluteFill}
+        initialRegion={start ? { lat: start.latitude, lon: start.longitude, zoom: zoomFor(start, 390) } : undefined}
+        scrollGesturesDisabled={locked} zoomGesturesDisabled={props.zoomEnabled === false || locked}
+        rotateGesturesDisabled={props.rotateEnabled === false || locked} tiltGesturesDisabled={props.pitchEnabled === false || locked}
+        onCameraPositionChangeEnd={(e) => {
+          const { point, zoom } = e.nativeEvent;
+          if (!locked && e.nativeEvent.finished !== false) {
+            props.onRegionChangeComplete?.(regionFor(point.lat, point.lon, zoom, size.current.width, size.current.height), { isGesture: e.nativeEvent.reason === 'GESTURES' });
+          }
+        }}
+        onMapPress={(e) => {
+          const { lat, lon } = e.nativeEvent;
+          if (draggable?.onDragEnd) draggable.onDragEnd(pointEvent(lat, lon) as Parameters<NonNullable<MapMarkerProps['onDragEnd']>>[0]);
+          else props.onPress?.(pointEvent(lat, lon) as Parameters<NonNullable<MapViewProps['onPress']>>[0]);
+        }}
+        onMapLongPress={(e) => props.onLongPress?.(pointEvent(e.nativeEvent.lat, e.nativeEvent.lon) as Parameters<NonNullable<MapViewProps['onLongPress']>>[0])}>
+        {circles.map((c, i) => (
+          <YaCircle key={`c${i}`} center={{ lat: c.center.latitude, lon: c.center.longitude }} radius={c.radius}
+            strokeColor={c.strokeColor ?? '#E98936'} fillColor={c.fillColor ?? '#E9893640'} strokeWidth={c.strokeWidth ?? 2} />
+        ))}
+        {markers.map((m, i) => (
+          <YaMarker key={`m${i}:${m.coordinate.latitude}:${m.coordinate.longitude}:${m.mapActive ? 1 : 0}`}
+            point={{ lat: m.coordinate.latitude, lon: m.coordinate.longitude }} zIndex={m.mapActive ? 2 : 1} handled
+            source={{ uri: pinUri(m) }} scale={1}
+            onPress={() => m.onPress?.({ stopPropagation() {} } as Parameters<NonNullable<MapMarkerProps['onPress']>>[0])} />
+        ))}
+      </Yamap>
+    </View>
+  );
+});
+

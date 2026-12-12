@@ -40,19 +40,33 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000710",
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 120
+          "backgroundColor": "#F5EADF",
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain"
         }
       ],
       "expo-notifications",
-      ["expo-audio", { "microphonePermission": "Разрешите «Кирпичам» записывать голосовые сообщения." }]
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Разрешите «Кирпичам» записывать голосовые сообщения."
+        }
+      ],
+      "./plugins/with-android-design-width",
+      [
+        "react-native-yamap-plus",
+        {
+          "ios_useYandexMapKitLite": true,
+          "android_useYandexMapKitLite": true
+        }
+      ]
     ],
     "scheme": "kirpichi",
     "splash": {
-      "backgroundColor": "#000710",
+      "backgroundColor": "#F5EADF",
       "resizeMode": "contain",
-      "image": "./assets/splash-icon.png"
+      "image": "./assets/splash-logo.png"
     },
     "experiments": {
       "typedRoutes": false

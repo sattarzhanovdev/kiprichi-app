@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { MapPin, Search } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, View } from 'react-native';
+import { ActivityIndicator, Keyboard, View } from 'react-native';
 import { MapHandle, PropertyMap as MapView, PropertyMarker as Marker } from './PropertyMap';
 
 import { get } from '@/api/client';
 import { colors, radius } from '@/theme/tokens';
 
 import { Button, Input, T } from './ui';
+import { Pressable } from './Pressable';
 
 export type AddressValue = {
   address: string;

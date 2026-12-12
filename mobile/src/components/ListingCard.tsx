@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { BadgeCheck, Bookmark, Map } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { useFavorite } from '@/lib/hooks';
 import { money, num, params } from '@/lib/format';
@@ -10,6 +10,7 @@ import { colors, radius } from '@/theme/tokens';
 
 import { mock } from './Mockup';
 import { T, Tag, tabular } from './ui';
+import { Pressable } from './Pressable';
 
 export type ListingCardData = {
   id: string;

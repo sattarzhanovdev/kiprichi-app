@@ -4,13 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
 import { mock, MockButton, MockIllustration } from '@/components/Mockup';
 import { T } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const fallback = [
   { title: 'Найдите недвижимость для себя', body: 'Квартиры, дома и новостройки Кыргызстана.' },

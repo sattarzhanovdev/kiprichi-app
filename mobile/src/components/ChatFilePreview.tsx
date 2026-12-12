@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
 import { Button, ErrorState, Loader, T } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { Pressable } from './Pressable';
 
 export type ChatFilePreviewData = {
   uri: string;

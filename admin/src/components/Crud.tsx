@@ -86,18 +86,18 @@ export function Crud({ endpoint, fields, title, params, defaults }: { endpoint: 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        {title ? <h2 className="text-lg font-semibold">{title}</h2> : <span />}
+        {title ? <h2 className="text-[17px] font-semibold">{title}</h2> : <span />}
         <Button size="sm" onClick={() => open()}>Добавить</Button>
       </div>
       <ErrorBox error={list.error} />
       {list.loading && !list.data ? <Spinner /> : (
         <Table head={[...cols.map((c) => c.label), ""]} empty={!list.data?.length}>
           {(list.data || []).map((row) => (
-            <tr key={row.id} className="hover:bg-fog/50">
+            <tr key={row.id}>
               {cols.map((c) => <Td key={c.key}>{showValue(c, row)}</Td>)}
               <Td className="whitespace-nowrap text-right">
                 <Button size="sm" variant="ghost" onClick={() => open(row)}>Изменить</Button>
-                <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(row)}>Удалить</Button>
+                <Button size="sm" variant="ghost" className="text-danger hover:!bg-danger-tint hover:!text-danger" onClick={() => remove(row)}>Удалить</Button>
               </Td>
             </tr>
           ))}
@@ -110,7 +110,7 @@ export function Crud({ endpoint, fields, title, params, defaults }: { endpoint: 
             {fields.map((f) => {
               const v = edit[f.key];
               const set = (val: any) => setEdit({ ...edit, [f.key]: val });
-              if (f.type === "bool") return <label key={f.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-[#ff5900]" />{f.label}</label>;
+              if (f.type === "bool") return <label key={f.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-ember" />{f.label}</label>;
               if (f.type === "select") return <Select key={f.key} label={f.label} value={v ?? ""} onChange={(e) => set(e.target.value)} options={f.options || []} />;
               if (f.type === "obj") return <div key={f.key} className="col-span-2"><ObjectEditor label={f.label} value={v} schema={f.schema || []} onChange={set} /></div>;
               if (f.type === "list") return <div key={f.key} className="col-span-2"><ListEditor label={f.label} value={v} onChange={set} /></div>;

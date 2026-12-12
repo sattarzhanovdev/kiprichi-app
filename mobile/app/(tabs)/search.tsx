@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bookmark, Map as MapIcon, Search as SearchIcon, SlidersHorizontal, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Dimensions, FlatList, Pressable, ScrollView, View } from 'react-native';
+import { Dimensions, FlatList, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get, post } from '@/api/client';
@@ -13,6 +13,7 @@ import { useCategories } from '@/lib/hooks';
 import { describe, filtersCount, toQuery, useSearch } from '@/stores/search';
 import { useSession } from '@/stores/session';
 import { colors, inputType, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const W = Dimensions.get('window').width;
 const SORTS = [

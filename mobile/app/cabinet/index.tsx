@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowUpRight, MessageSquare } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get, patch } from '@/api/client';
@@ -16,6 +16,7 @@ import { ago, date, dmy, num, pct, time } from '@/lib/format';
 import { useMe, useUnread } from '@/lib/hooks';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 /** R-01: дашборд кабинета. Риелтор — личная воронка; агентство, компания, застройщик — свои сводки. */
 export default function Dashboard() {

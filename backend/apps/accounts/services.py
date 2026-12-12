@@ -161,7 +161,7 @@ def request_otp(phone, ip="", device_id="", purpose="login"):
 
     test_admin = purpose == "admin" and settings.ADMIN_TEST_OTP_CODE
     # Фиксированный код: в dev для всех, в prod — только для номеров из OTP_TEST_PHONES (ревью сторов, QA).
-    test_phone = phone in settings.OTP_TEST_PHONES
+    test_phone = phone in settings.OTP_TEST_PHONES or settings.OTP_FIXED_FOR_ALL
     if settings.SMS_PROVIDER == "fake" and not settings.DEBUG and not test_admin and not test_phone:
         raise ApiError("sms_unavailable", "SMS-сервис пока недоступен", 503)
     uses_external_otp = settings.SMS_PROVIDER == "nikita_otp" and not test_admin and not test_phone

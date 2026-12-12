@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowUpRight, Bell, Briefcase, ChevronRight, Clock, FileText, Gift, Handshake, LogOut, LucideIcon, MessageSquare, Play, Receipt, Settings, Users } from 'lucide-react-native';
 import React, { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { post } from '@/api/client';
@@ -15,6 +15,7 @@ import { formatPhone, num } from '@/lib/format';
 import { useMe } from '@/lib/hooks';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const roleArt: Record<string, ArtName> = { REALTOR: 'man', AGENCY: 'office', COMPANY: 'terrace', DEVELOPER: 'building' };
 

@@ -140,8 +140,16 @@ OTP_FAKE_CODE = os.environ.get("OTP_FAKE_CODE", "0000")  # работает то
 OTP_LENGTH = 4
 # Номера с фиксированным кодом OTP_FAKE_CODE в prod (через запятую, E.164): для ревью App Store/Google Play.
 OTP_TEST_PHONES = {p.strip() for p in os.environ.get("OTP_TEST_PHONES", "").split(",") if p.strip()}
+# ВРЕМЕННО для тестов: код OTP_FAKE_CODE для всех номеров, SMS не отправляются. В проде выключить!
+OTP_FIXED_FOR_ALL = os.environ.get("OTP_FIXED_FOR_ALL", "") == "1"
 OTP_TTL_SECONDS = 300
-GEOCODER = os.environ.get("GEOCODER", "nominatim")  # адаптер геокодинга
+# Яндекс: Геокодер (поиск адреса, координаты, адрес по точке) и Геосаджест (подсказки при вводе).
+YANDEX_GEOCODER_API_KEY = os.environ.get("YANDEX_GEOCODER_API_KEY", "")
+YANDEX_SUGGEST_API_KEY = os.environ.get("YANDEX_SUGGEST_API_KEY", "")
+# Ключ «JavaScript API и HTTP Геокодер» для карт в админке (ключ геокодера для JS API не подходит).
+YANDEX_MAPS_API_KEY = os.environ.get("YANDEX_MAPS_API_KEY", "")
+# Адаптер геокодинга: yandex при наличии ключа, иначе nominatim (OpenStreetMap).
+GEOCODER = os.environ.get("GEOCODER") or ("yandex" if YANDEX_GEOCODER_API_KEY else "nominatim")
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "fake")
 PAYMENT_WEBHOOK_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET", "fake-webhook-secret")
 EXPO_PUSH_ENABLED = os.environ.get("EXPO_PUSH_ENABLED", "0") == "1"

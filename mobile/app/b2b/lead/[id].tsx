@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowUpRight, MessageSquare, Phone, Plus } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { get, post } from '@/api/client';
 import { ListingCard } from '@/components/ListingCard';
@@ -14,6 +14,7 @@ import { ago, formatPhone, STAGES } from '@/lib/format';
 import { useDict } from '@/lib/hooks';
 import { SOURCE_TAG } from '@/lib/cabinet';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const FLOW = ['NEW', 'FIRST_CONTACT', 'VIEWING', 'NEGOTIATION', 'WON'];
 const ACT: Record<string, string> = { call: 'Звонок', message: 'Сообщение', meeting: 'Встреча', note: 'Заметка', stage_change: 'Этап', task_done: 'Задача выполнена' };

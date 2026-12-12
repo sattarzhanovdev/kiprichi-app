@@ -1,11 +1,12 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { mock } from '@/components/Mockup';
 import { colors } from '@/theme/tokens';
 
 import { T } from './ui';
+import { Pressable } from './Pressable';
 
 /** TabBar (ТЗ 6.4) в стиле макета: активный таб — иконка в тёплой пилюле, бейджи-счётчики. */
 export function TabBar({ state, descriptors, navigation, emitter, navigateToTab, dark }: any) {

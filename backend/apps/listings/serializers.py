@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from apps.accounts.services import role_label
 from apps.core.models import AttributeDefinition, tr
-from apps.core.utils import abs_url, lang_of
+from apps.core.utils import abs_url, lang_of, person_photo
 
 from .models import Complex, Layout, Listing, Media, Property, Reel
 from .services import usd_rate
@@ -41,12 +41,12 @@ def author_block(listing, request):
     org = listing.organization
     if pro:
         name = pro.full_name or listing.author.name
-        photo = abs_url(request, pro.photo.url) if pro.photo else None
+        photo = person_photo(request, pro)
         subtitle = role_label(pro) + (f" · {org.name}" if org else "")
         pro_id = str(pro.id)
     else:
         name = listing.snapshot.get("contact_name") or listing.author.name or "Собственник"
-        photo, subtitle, pro_id = None, "Собственник", None
+        photo, subtitle, pro_id = person_photo(request, account=listing.author), "Собственник", None
     initials = "".join(p[0] for p in name.split()[:2]).upper() if name else "?"
     names = listing.coauthors.filter(membership__status="ACTIVE", membership__account__is_active=True,
                                      membership__account__is_blocked=False).values_list("membership__account__name", flat=True)
@@ -340,7 +340,7 @@ class ReelSerializer(serializers.ModelSerializer):
         return {"name": name, "pro_id": str(pro.id) if pro else None,
                 "initials": "".join(p[0] for p in (name or "?").split()[:2]).upper(),
                 "subtitle": role_label(pro) if pro else "Собственник",
-                "photo": abs_url(_req(self.context), pro.photo.url) if pro and pro.photo else None}
+                "photo": person_photo(_req(self.context), pro, None if pro else obj.author)}
 
     def get_listing(self, obj):
         l = obj.listing

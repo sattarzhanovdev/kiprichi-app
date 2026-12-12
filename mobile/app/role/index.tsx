@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { get, post } from '@/api/client';
 import { ArtName, ArtTile, Chip, Tone } from '@/components/MockKit';
 import { Button, Header, Screen, T, toast } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const ROLES: { type: string; title: string; text: string; art: ArtName }[] = [
   { type: 'REALTOR', title: 'Риелтор', text: 'Частный специалист: объекты, лиды, CRM в телефоне', art: 'man' },

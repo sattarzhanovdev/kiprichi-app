@@ -535,3 +535,28 @@ def models_F(name):
     from django.db.models import F
 
     return F(name)
+
+
+def purge_reel(reel):
+    """Полностью удаляет Reels из базы: запись, лайки и жалобы (каскадом), его видео и файлы в хранилище.
+
+    Медиа удаляется, только если оно не привязано к объекту и не используется другим Reels.
+    """
+    from .models import Reel
+
+    media = reel.media
+    reel.delete()
+    if media.property_id or Reel.objects.filter(media=media).exists():
+        return
+    files = [f for f in (media.file, media.poster) if f]
+    storages = [(f.storage, f.name) for f in files]
+    media.delete()
+
+    def remove_files():
+        for storage, name in storages:
+            try:
+                storage.delete(name)
+            except Exception:  # файл уже удалён или хранилище недоступно — запись в базе всё равно удалена
+                pass
+
+    transaction.on_commit(remove_files)

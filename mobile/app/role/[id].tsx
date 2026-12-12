@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FileText, Trash2 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api, del, get, patch, post } from '@/api/client';
 import { ArtTile, Panel } from '@/components/MockKit';
@@ -12,6 +12,7 @@ import { track } from '@/lib/analytics';
 import { useDict, useDistricts } from '@/lib/hooks';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const SPEC = [['SALE', 'Продажа'], ['RENT', 'Аренда'], ['NEW_BUILDING', 'Новостройки'], ['COMMERCIAL', 'Коммерция']];
 const TYPE: Record<string, string> = { REALTOR: 'Риелтор', AGENCY: 'Агентство', COMPANY: 'Риелторская компания', DEVELOPER: 'Застройщик' };

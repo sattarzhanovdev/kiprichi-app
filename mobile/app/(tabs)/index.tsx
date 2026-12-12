@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ArrowUpRight, Bell, ChevronDown, Gift, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import React from 'react';
-import { Dimensions, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
@@ -17,6 +17,7 @@ import { useMe, useUnread } from '@/lib/hooks';
 import { useSearch } from '@/stores/search';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const W = Dimensions.get('window').width;
 const CARD_W = W - 32 - 40;

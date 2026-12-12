@@ -10,6 +10,7 @@ urlpatterns = [
     path("geo/address-suggestions/", views.address_suggestions),
     path("geo/geocode/", views.geocode),
     path("geo/reverse/", views.reverse_geocode),
+    path("geo/map-pin.png", views.map_pin),
     path("dictionaries/categories/", views.categories),
     path("dictionaries/categories/<str:code>/form/", views.category_form),
     path("dictionaries/<str:kind>/", views.dictionary),

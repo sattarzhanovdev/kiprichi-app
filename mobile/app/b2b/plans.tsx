@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Check } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { get, patch } from '@/api/client';
 import { Art, ArtName, ArtTile, Chip, Panel } from '@/components/MockKit';
@@ -9,6 +9,7 @@ import { Button, Header, Loader, Screen, Segmented, T, Toggle, tabular } from '@
 import { dmy, money } from '@/lib/format';
 import { usePay } from '@/lib/pay';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const PLAN_ART: ArtName[] = ['house', 'villa', 'manor', 'building'];
 

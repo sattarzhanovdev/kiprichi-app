@@ -2,13 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable } from 'react-native';
 
 import { api } from '@/api/client';
 import { Avatar, Button, Header, Input, Screen, T, toast } from '@/components/ui';
 import { formatPhone } from '@/lib/format';
 import { useMe } from '@/lib/hooks';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 /** P-02: редактирование профиля (имя, email, аватар). Телефон меняется через OTP — по обращению в поддержку. */
 export default function EditProfile() {

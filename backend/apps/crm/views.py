@@ -13,7 +13,7 @@ from apps.accounts.models import Account, RoleProfile
 from apps.accounts.services import role_label
 from apps.core.pagination import CursorPagination
 from apps.core.permissions import B2BAccess, IsAuthenticatedActive, org_perm, require_org_perm
-from apps.core.utils import ApiError, abs_url, audit, idempotent
+from apps.core.utils import ApiError, abs_url, audit, idempotent, person_photo
 from apps.listings.models import Complex, Layout, Listing, Property
 from apps.listings.serializers import ListingCardSerializer
 
@@ -261,6 +261,14 @@ class LeadDetail(APIView):
         ser.is_valid(raise_exception=True)
         ser.save()
         return Response(ser.data)
+
+    def delete(self, request, pk):
+        """Удаление лида: история по лиду удаляется, контакт клиента и задачи остаются (задачи отвязываются)."""
+        lead = self.obj(request, pk)
+        audit("crm.lead_delete", lead, request.user, before={"contact": str(lead.contact_id), "stage": lead.stage},
+              request=request)
+        lead.delete()
+        return Response(status=204)
 
 
 @api_view(["POST"])
@@ -622,7 +630,7 @@ class RealtorRequestSerializer(serializers.ModelSerializer):
 def pro_card(p, request):
     return {"id": str(p.id), "name": p.full_name, "type_label": role_label(p),
             "organization": p.organization.name if p.organization else None,
-            "photo": abs_url(request, p.photo.url) if p.photo else None,
+            "photo": person_photo(request, p),
             "initials": "".join(x[0] for x in (p.full_name or "?").split()[:2]).upper(),
             "experience_years": p.experience_years, "rating": float(p.rating), "reviews_count": p.reviews_count,
             "districts": [d.name_ru for d in p.districts.all()[:3]], "specializations": p.specializations,

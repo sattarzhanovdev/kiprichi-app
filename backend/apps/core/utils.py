@@ -127,6 +127,14 @@ def idempotent(scope):
     return deco
 
 
+def person_photo(request, pro=None, account=None):
+    """Фото человека: фото из анкеты специалиста, иначе аватар его аккаунта."""
+    if pro is not None and pro.photo:
+        return abs_url(request, pro.photo.url)
+    account = account if account is not None else (pro.account if pro is not None else None)
+    return abs_url(request, account.avatar.url) if account is not None and account.avatar else None
+
+
 def abs_url(request, path):
     if not path:
         return None

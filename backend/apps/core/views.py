@@ -226,6 +226,10 @@ def address_suggestions(request):
         cities = cities.filter(id=city_id)
         exact_locations = exact_locations.filter(city_id=city_id)
     directory = suggestions(words, cities)
+    from . import geocoder
+    city_obj = cities.first() if city else None
+    # Яндекс Геосаджест — первым: у него самая полная база домов Кыргызстана.
+    directory = geocoder.yandex_suggest(query, city_obj) + directory
 
     token = next((word for word in words if len(word) > 1 and not word[0].isdigit()), words[0])
     locality = Q()
@@ -289,3 +293,19 @@ def reverse_geocode(request):
         r = {"address": "", "lat": lat, "lng": lng, "has_house": False, "district_id": str(d.id) if d else None,
              "district_name": d.name_ru if d else None}
     return Response(r)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def map_pin(request):
+    """PNG-метка для Яндекс-карты: ?label=85 тыс $&style=price|active|group|pin."""
+    from django.http import HttpResponse
+
+    from .map_pins import STYLES, render
+
+    style = request.query_params.get("style", "price")
+    if style not in STYLES:
+        raise ApiError("validation_error", "Неизвестный стиль метки", 400)
+    response = HttpResponse(render(request.query_params.get("label", ""), style), content_type="image/png")
+    response["Cache-Control"] = "public, max-age=2592000, immutable"
+    return response

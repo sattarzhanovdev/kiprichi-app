@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowUpRight, Check, Plus } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { get, post } from '@/api/client';
 import { track } from '@/lib/analytics';
@@ -12,6 +12,7 @@ import { colors } from '@/theme/tokens';
 import { ArtName, ArtTile, Chip } from './MockKit';
 import { mock } from './Mockup';
 import { Button, Sheet, T, toast } from './ui';
+import { Pressable } from './Pressable';
 
 /** AUTH-10: гостевой барьер «Войдите, чтобы продолжить». */
 export function AuthBarrier() {

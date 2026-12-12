@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { ArrowUpRight, Bell, Check, ChevronDown, LucideIcon, MessageSquare, Plus } from 'lucide-react-native';
 import React, { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { ChatBadge } from '@/components/ChatNotifications';
 import { mock, MockIllustration } from '@/components/Mockup';
 import { Avatar, T } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { Pressable } from './Pressable';
 
 /**
  * Кит экранов в стиле макета «Кирпичи» (папка «прошлый макет»):

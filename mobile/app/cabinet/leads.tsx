@@ -1,13 +1,15 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { Alert, FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { get } from '@/api/client';
+import { del, get } from '@/api/client';
+import { LeadEditSheet } from '@/components/LeadEditSheet';
+import { SwipeActions } from '@/components/SwipeActions';
 import { ArtEmpty, Chip, Fab, Panel, PillTabs, TabHeader } from '@/components/MockKit';
 import { mock } from '@/components/Mockup';
-import { Avatar, Loader, T } from '@/components/ui';
+import { Avatar, Loader, T, toast } from '@/components/ui';
 import { SOURCE_TAG, useBusinessRole } from '@/lib/cabinet';
 import { ago, STAGES } from '@/lib/format';
 import { useSession } from '@/stores/session';
@@ -31,6 +33,22 @@ export default function Leads() {
     getNextPageParam: (l: any) => l.next || undefined,
   });
   const items = q.data?.pages.flatMap((p: any) => p.results) ?? [];
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<any>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['leads'] });
+  const confirmDelete = (l: any) => Alert.alert('Удалить лид?', `${l.contact.name}. История по лиду удалится, контакт клиента останется в базе.`, [
+    { text: 'Отмена', style: 'cancel' },
+    {
+      text: 'Удалить', style: 'destructive', onPress: async () => {
+        try {
+          await del(`/crm/leads/${l.id}/`);
+          refresh();
+        } catch (e: any) {
+          toast(e?.message || 'Не удалось удалить лид');
+        }
+      },
+    },
+  ]);
   const counts = q.data?.pages[0]?.counts || {};
   const title = route.source === 'COMPLEX_FORM' ? 'Заявки по ЖК' : role === 'COMPANY' ? 'Сделки' : role === 'REALTOR' ? 'Лиды' : 'Заявки';
   return (
@@ -47,6 +65,7 @@ export default function Leads() {
           onRefresh={q.refetch}
           onEndReached={() => q.hasNextPage && q.fetchNextPage()}
           renderItem={({ item: l }) => (
+            <SwipeActions onEdit={() => setEditing(l)} onDelete={() => confirmDelete(l)}>
             <Panel onPress={() => router.push(`/b2b/lead/${l.id}`)} style={{ flexDirection: 'row', padding: 14 }}>
               <Avatar name={l.contact.name} size={44} />
               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -61,11 +80,13 @@ export default function Leads() {
                 </View>
               </View>
             </Panel>
+            </SwipeActions>
           )}
           ListEmptyComponent={<ArtEmpty art="man" title="Здесь пусто" text="Лиды появляются, когда клиент из каталога передаёт контакт, или когда вы фиксируете обращение вручную" />}
         />
       )}
       <Fab label="Зафиксировать обращение" onPress={() => router.push('/b2b/new-lead')} />
+      <LeadEditSheet lead={editing} onClose={() => setEditing(null)} onSaved={refresh} />
     </View>
   );
 }

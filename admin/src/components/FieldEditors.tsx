@@ -34,12 +34,12 @@ export function humanValue(v: any, schema?: ObjKey[]) {
   return fmt(v);
 }
 
-const box = "h-9 w-full rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none placeholder:text-steel focus:border-ember";
+const box = "field w-full px-3";
 
 function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <label className="flex h-10 cursor-pointer items-center gap-2 text-sm">
-      <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-[#ff5900]" />
+      <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-ember" />
       {label}
     </label>
   );
@@ -62,7 +62,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <span className="mb-1.5 block text-sm font-medium">{label}</span>
-      <div className="rounded-xl border border-[#e3e6ec] bg-[#fafbfc] p-3">{children}</div>
+      <div className="rounded-xl border border-line-soft bg-fog p-3">{children}</div>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function ObjectEditor({ label, value, schema, onChange }: { label: string
   };
   return (
     <Group label={label}>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-4">
         {schema.map((s) => <Scalar key={s.key} label={s.label} suffix={s.suffix} kind={s.kind || "number"} value={v[s.key]} onChange={(x) => set(s.key, x)} />)}
       </div>
     </Group>
@@ -97,7 +97,7 @@ export function ListEditor({ label, value, onChange, placeholder }: { label: str
             <button type="button" className="h-10 shrink-0 rounded-card px-3 text-sm text-danger hover:bg-fog" onClick={() => onChange(items.filter((_, j) => j !== i))}>Убрать</button>
           </div>
         ))}
-        <button type="button" className="text-sm font-medium text-[#ff5900]" onClick={() => onChange([...items, ""])}>+ Добавить пункт</button>
+        <button type="button" className="text-sm font-medium text-ember-ink" onClick={() => onChange([...items, ""])}>+ Добавить пункт</button>
       </div>
     </Group>
   );
@@ -124,7 +124,7 @@ export function AutoEditor({ label, value, onChange }: { label: string; value: a
     return (
       <Group label={label}>
         {keys.length ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             {keys.map((k) => (
               <div key={k} className="flex items-end gap-1">
                 <div className="flex-1">
@@ -137,7 +137,7 @@ export function AutoEditor({ label, value, onChange }: { label: string; value: a
         ) : <p className="text-sm text-steel">Дополнительных данных нет.</p>}
         <div className="mt-3 flex gap-2">
           <input className={box} placeholder="Название нового поля" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
-          <button type="button" disabled={!newKey.trim()} className="h-10 shrink-0 rounded-card px-3 text-sm font-medium text-[#ff5900] disabled:opacity-40"
+          <button type="button" disabled={!newKey.trim()} className="h-10 shrink-0 rounded-card px-3 text-sm font-medium text-ember-ink disabled:opacity-40"
             onClick={() => { onChange({ ...value, [newKey.trim()]: "" }); setNewKey(""); }}>Добавить</button>
         </div>
       </Group>

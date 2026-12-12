@@ -39,12 +39,12 @@ export default function Finance() {
   };
   return (
     <div>
-      <PageHeader title="Заказы и платежи" subtitle="Доступ выдаётся только по webhook с валидной подписью" actions={<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон, услуга, ID платежа" className="h-10 w-72 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />} />
+      <PageHeader title="Заказы и платежи" subtitle="Доступ выдаётся только по webhook с валидной подписью" actions={<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Телефон, услуга, ID платежа" className="field w-72 px-3" />} />
       <Tabs value={status} onChange={setStatus} items={[{ key: "", label: "Все" }, { key: "PAID", label: "Оплачены" }, { key: "PENDING", label: "Ожидают" }, { key: "FAILED,EXPIRED", label: "Неуспешные" }, { key: "REFUNDED", label: "Возвраты" }]} />
       {list.loading && !list.items.length ? <Spinner /> : (
         <Table head={["Заказ", "Клиент", "Сумма", "Статус", "Создан", "Оплачен", ""]} empty={!list.items.length}>
           {list.items.map((o) => (
-            <tr key={o.id} className="hover:bg-fog/50">
+            <tr key={o.id}>
               <Td><div className="font-medium">{o.title}</div><div className="text-xs text-pewter">№ {String(o.id).slice(0, 8)}</div></Td>
               <Td>{o.account.name}<div className="tabular text-xs text-pewter">{o.account.phone}</div></Td>
               <Td className="tabular font-medium">{money(o.amount, o.currency)}</Td>
@@ -69,7 +69,7 @@ export default function Finance() {
         )}
         {detail?.refunds?.length ? <div className="mt-4 text-sm">Возвраты: {detail.refunds.map((r: any) => `${money(r.amount)} — ${r.reason} (${r.by})`).join("; ")}</div> : null}
         {sel?.status === "PAID" ? (
-          <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="mt-6 grid grid-cols-2 gap-4">
             <Input label="Сумма возврата" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <Textarea label="Причина (обязательно)" value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-10" />
           </div>

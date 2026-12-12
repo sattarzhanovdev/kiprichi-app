@@ -19,7 +19,7 @@ from apps.accounts.services import role_label
 from apps.core.models import ConfigKey, ContentBlock, Dictionary, tr
 from apps.core.pagination import CursorPagination
 from apps.core.permissions import B2BAccess, IsAuthenticatedActive, org_perm, require_org_perm
-from apps.core.utils import ApiError, abs_url, audit, idempotent, lang_of
+from apps.core.utils import ApiError, abs_url, audit, idempotent, lang_of, person_photo
 
 from . import services
 from .models import (Complaint, Complex, ComplexRequest, ContactEvent, Favorite, Listing, ListingEvent, Media,
@@ -254,7 +254,7 @@ def pro_detail(request, pk):
     is_fav = request.user.is_authenticated and Favorite.objects.filter(account=request.user, pro=pro).exists()
     return Response({
         "id": pro.id, "name": pro.full_name, "type": pro.type, "type_label": role_label(pro),
-        "photo": abs_url(request, pro.photo.url) if pro.photo else None,
+        "photo": person_photo(request, pro),
         "initials": "".join(p[0] for p in (pro.full_name or "?").split()[:2]).upper(),
         "organization": pro.organization.name if pro.organization else None,
         "experience_years": pro.experience_years, "specializations": pro.specializations, "about": pro.about,
@@ -331,7 +331,7 @@ class FavoritesView(APIView):
         if request.query_params.get("kind") == "pros":
             pros = RoleProfile.objects.filter(favorite__account=request.user).distinct()
             return Response({"results": [{"id": p.id, "name": p.full_name, "type_label": role_label(p),
-                                          "photo": abs_url(request, p.photo.url) if p.photo else None,
+                                          "photo": person_photo(request, p),
                                           "initials": "".join(x[0] for x in (p.full_name or "?").split()[:2]).upper()}
                                          for p in pros], "next": None, "previous": None})
         qs = Listing.objects.filter(favorite__account=request.user).select_related("district", "category") \
@@ -898,12 +898,14 @@ class MyReelDetail(APIView):
             r.save(update_fields=["caption", "status", "rejection_comment", "updated_at"])
         return Response(ReelSerializer(r, context={"request": request}).data)
 
+    @transaction.atomic
     def delete(self, request, pk):
-        updated = Reel.objects.filter(pk=pk, author=request.user).exclude(status="DELETED").update(
-            status="DELETED", updated_at=timezone.now(),
-        )
-        if not updated:
+        from .services import purge_reel
+
+        r = Reel.objects.select_for_update().filter(pk=pk, author=request.user).select_related("media").first()
+        if not r:
             raise ApiError("not_found", "Рилс не найден", 404)
+        purge_reel(r)  # полностью, без «удалённых» в базе
         return Response(status=204)
 
 

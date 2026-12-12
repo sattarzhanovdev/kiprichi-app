@@ -9,7 +9,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { ArrowUpRight, ArrowLeft, Camera, Check, CheckCheck, CircleAlert, FileText, ImageOff, Map, Mic, Paperclip, Pause, Play, Send, Square, Trash2, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, AppState, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, ViewProps } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, AppState, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, useWindowDimensions, View, ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { API_URL, get, idem, post } from '@/api/client';
@@ -19,6 +19,7 @@ import { TextInput, Avatar, Button, Checkbox, ErrorState, Loader, Sheet, T, toas
 import { money, params } from '@/lib/format';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 type ChatFile = { uri: string; name: string; type: string; webFile?: File; recordedVoice?: boolean };
 type PhotoSource = { uri: string; headers?: Record<string, string> };

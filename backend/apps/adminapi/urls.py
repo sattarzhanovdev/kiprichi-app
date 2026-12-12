@@ -22,6 +22,7 @@ urlpatterns = [
     path("auth/login/", views.login),
     path("auth/verify/", views.verify),
     path("me/", views.me),
+    path("maps/config/", views.maps_config),
     path("dashboard/", views.Dashboard.as_view()),
     path("users/", views.Users.as_view()),
     path("users/<uuid:pk>/", views.UserDetail.as_view()),

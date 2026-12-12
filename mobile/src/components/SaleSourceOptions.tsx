@@ -26,7 +26,7 @@ export function SaleSourceOptions({ listingId, onClose, onSave, leads = [], load
   return (
     <Sheet visible title="Источник сделки" onClose={() => { if (!save.isPending) onClose(); }}>
       <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 8 }}>
-        {chats.isLoading || loadingLeads ? <Loader /> : null}
+        {chats.isLoading || loadingLeads ? <Loader inline /> : null}
         {retryLeads ? <Button title="Повторить загрузку лидов" variant="secondary" onPress={retryLeads} /> : null}
         {chats.error ? <Button title="Повторить загрузку переписок" variant="secondary" onPress={() => { void chats.refetch(); }} /> : null}
         {leads.length ? <T v="bodySm">Выигранные лиды</T> : null}

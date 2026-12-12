@@ -94,6 +94,13 @@ def me(request):
     return Response(staff_dict(request.user))
 
 
+@api_view(["GET"])
+@permission_classes([StaffPermission])
+def maps_config(request):
+    """Ключ Яндекс Карт для браузера сотрудника. Пустой — карта грузится без ключа."""
+    return Response({"yandex_key": settings.YANDEX_MAPS_API_KEY})
+
+
 # ---------------- A-01 Дашборд ----------------
 class Dashboard(StaffView):
     def get(self, request):
@@ -338,15 +345,25 @@ class ModerationReelAction(StaffView):
         r = Reel.objects.select_for_update().filter(pk=pk).exclude(status="DELETED").first()
         if not r:
             raise ApiError("not_found", "Не найдено", 404)
-        new = {"approve": "PUBLISHED", "reject": "REJECTED", "hide": "HIDDEN"}.get(act)
+        new = {"approve": "PUBLISHED", "reject": "REJECTED", "hide": "HIDDEN", "delete": "DELETED"}.get(act)
         if not new:
             raise ApiError("not_found", "Неизвестное действие", 404)
         before = r.status
-        r.status, r.rejection_comment = new, request.data.get("comment", "")
+        comment = request.data.get("comment", "")
+        if act == "delete":
+            # Удаление — полное: Reels, его лайки, жалобы и видео пропадают из базы. В аудите остаётся запись.
+            from apps.listings.services import purge_reel
+
+            author, rid = r.author, r.id
+            audit("reel.delete", r, request.user, {"status": before, "caption": r.caption}, None, comment, request)
+            purge_reel(r)
+            notify(author, "reel_delete", "Reels удалён модератором", comment, "/b2b/reels", "b2b")
+            return Response({"id": rid, "deleted": True})
+        r.status, r.rejection_comment = new, comment
         r.save()
         audit(f"reel.{act}", r, request.user, {"status": before}, {"status": new}, r.rejection_comment, request)
-        notify(r.author, f"reel_{act}", "Reels опубликован" if new == "PUBLISHED" else "Reels отклонён",
-               r.rejection_comment, "/b2b/reels", "b2b")
+        title = {"PUBLISHED": "Reels опубликован"}.get(new, "Reels отклонён")
+        notify(r.author, f"reel_{act}", title, r.rejection_comment, "/b2b/reels", "b2b")
         return Response(reel_admin_dict(r, request))
 
 
@@ -520,8 +537,16 @@ class Ledger(StaffView):
             if not acc or amount == 0:
                 raise ApiError("validation_error", "Укажите пользователя и сумму", 400)
             key = request.headers.get("Idempotency-Key") or f"adjust:{acc.id}:{timezone.now().timestamp()}"
+            repeat = LedgerEntry.objects.filter(idempotency_key=key).exists()
             entry = post_entry(acc, amount, "COMPENSATION" if amount > 0 else "REVERSAL", key,
-                               title="Ручная операция", created_by=request.user, comment=reason)
+                               title="Начисление от Кирпичей" if amount > 0 else "Списание кирпичей",
+                               created_by=request.user, comment=reason)
+            if not repeat:
+                # Причина — внутренняя (для аудита), пользователю её не показываем.
+                if amount > 0:
+                    notify(acc, "bonus_earned", f"+{amount} кирпичей", "Команда Кирпичей пополнила ваш баланс", "/rewards")
+                else:
+                    notify(acc, "bonus_spent", f"{amount} кирпичей", "С вашего баланса списаны кирпичи", "/rewards/history")
         audit("ledger.adjust", entry, request.user, after={"amount": entry.amount}, comment=reason, request=request)
         return Response({"id": entry.id, "amount": entry.amount, "balance": get_balance(entry.account)}, status=201)
 

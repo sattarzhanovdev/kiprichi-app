@@ -35,9 +35,9 @@ export default function Notifications() {
     <div className="space-y-10">
       <PageHeader title="Уведомления" subtitle="Рассылки в центр уведомлений и push" />
       <Card className="max-w-2xl space-y-3">
-        <h2 className="text-lg font-semibold">Новая рассылка</h2>
+        <h2 className="text-[17px] font-semibold">Новая рассылка</h2>
         <ErrorBox error={error} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <Select label="Сегмент" value={segment} onChange={(e) => setSegment(e.target.value)} options={[["all", "Все пользователи"], ["pro", "Профессионалы"], ["city", "Город"]]} />
           {segment === "city" ? <Select label="Город" value={city} onChange={(e) => setCity(e.target.value)} options={[["", "—"], ...((cities.data || []).map((c) => [c.id, c.name]) as [string, string][])]} /> : <div />}
         </div>

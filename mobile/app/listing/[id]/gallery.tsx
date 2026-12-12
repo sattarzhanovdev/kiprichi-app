@@ -8,7 +8,7 @@ import { Dimensions, FlatList, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { get } from '@/api/client';
-import { Button, Chip, IconButton, T, tabular } from '@/components/ui';
+import { Button, Chip, IconButton, Loader, T, tabular } from '@/components/ui';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 
@@ -49,6 +49,7 @@ export default function Gallery() {
           <Chip key={k} label={{ photo: 'Фото', video: 'Видео', plan: 'Планировка' }[k]} selected={tab === k} onPress={() => { setTab(k); setPage(0); }} />
         ))}
       </View>
+      {q.isLoading ? <Loader /> : null}
       <FlatList
         ref={ref}
         key={tab}

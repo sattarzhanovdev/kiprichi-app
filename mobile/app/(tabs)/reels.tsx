@@ -6,7 +6,7 @@ import { useVideoPlayer, VideoPlayer, VideoView } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bookmark, Flag, Heart, Play, Share as ShareIcon, Volume2, VolumeX } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, FlatList, GestureResponderEvent, Platform, Pressable, Share, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Animated, Dimensions, FlatList, GestureResponderEvent, Platform, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { del, get, post } from '@/api/client';
@@ -17,6 +17,7 @@ import { money } from '@/lib/format';
 import { useFavorite } from '@/lib/hooks';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
+import { Pressable } from "@/components/Pressable";
 
 const { width: W } = Dimensions.get('window');
 const REEL_VIEWABILITY = { itemVisiblePercentThreshold: 70 };
@@ -210,7 +211,7 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
       {/* Мягкие градиенты: сверху — под вкладки, снизу — под подпись. Центр кадра остаётся чистым. */}
       <LinearGradient pointerEvents="none" colors={[colors.overlay, 'transparent']} style={[st.grad, { top: 0, height: insets.top + 90 }]} />
       <LinearGradient pointerEvents="none" colors={['transparent', colors.scrimSoft, colors.scrimStrong]} locations={[0, 0.45, 1]} style={[st.grad, { bottom: 0, height: Math.round(height * 0.38) }]} />
-      <Pressable style={StyleSheet.absoluteFill} onPress={onMediaTap} accessibilityRole="button"
+      <Pressable feedback="none" style={StyleSheet.absoluteFill} onPress={onMediaTap} accessibilityRole="button"
         accessibilityLabel={reel.kind === 'video' ? (paused ? 'Продолжить видео' : 'Поставить видео на паузу') : 'Нравится'}
         accessibilityHint="Двойное касание — лайк">
         {active && paused && reel.kind === 'video' ? <View style={st.pauseOverlay} pointerEvents="none">

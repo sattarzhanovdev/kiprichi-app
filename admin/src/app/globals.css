@@ -1,44 +1,113 @@
 @import "tailwindcss";
 
-/* Токены «Кирпичи» (DESIGN.md + исправления ТЗ 6.1): белая основа, один акцент Ember. */
+/*
+ * Токены «Кирпичи» для админки — в духе Apple и мобильного приложения:
+ * тёплый фон, белые карточки, тонкие линии, один мягкий акцент Ember.
+ */
 @theme {
-  --color-ember: #ff5900;
-  --color-ember-pressed: #e04e00;
-  --color-ember-tint: #fff1ea;
+  /* Акцент */
+  --color-ember: #e98936;
+  --color-ember-pressed: #d47522;
+  --color-ember-ink: #b8611a; /* акцент для текста и ссылок: читается на белом */
+  --color-ember-tint: #fcf1e7; /* фон выделения, hover */
+  --color-ember-soft: #f8e0cb; /* бренд-светлый оттенок */
+
+  /* Нейтральные (тёплые) */
   --color-abyss: #000710;
   --color-carbon: #15191e;
-  --color-ink: #000000;
+  --color-ink: #1d1d1f;
   --color-paper: #ffffff;
-  --color-fog: #f3f3f7;
-  --color-mist: #b9bbc6;
-  --color-steel: #8b8d98;
-  --color-pewter: #6f737b;
-  --color-graphite: #60646c;
-  --color-danger: #d92d20;
-  --color-danger-tint: #fef3f2;
-  --color-success: #12b76a;
-  --color-success-tint: #ecfdf3;
-  --color-warning: #b54708;
-  --color-warning-tint: #fffaeb;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --radius-tag: 6px;
-  --radius-card: 12px;
+  --color-canvas: #f4f1ec; /* фон приложения */
+  --color-fog: #f2eee8; /* заливка полей, hover строк */
+  --color-mist: #cdc6bc;
+  --color-line: #d4cec6; /* рамки полей */
+  --color-line-soft: #e8e3dc; /* рамки карточек */
+  --color-hairline: #f0ece6; /* разделители внутри */
+  --color-steel: #8a847c;
+  --color-pewter: #7a746d;
+  --color-graphite: #5e5953;
+
+  /* Статусы — приглушённые */
+  --color-danger: #c8463b;
+  --color-danger-tint: #fbefed;
+  --color-success: #2e8b5e;
+  --color-success-tint: #eaf4ee;
+  --color-warning: #a8651a;
+  --color-warning-tint: #fbf2e4;
+  --color-info: #4d6b8a;
+  --color-info-tint: #edf1f6;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --radius-tag: 999px;
+  --radius-card: 14px;
+
+  --shadow-card: 0 1px 2px rgba(21, 25, 30, 0.04), 0 1px 1px rgba(21, 25, 30, 0.02);
+  --shadow-lift: 0 2px 6px rgba(21, 25, 30, 0.05), 0 10px 24px -8px rgba(21, 25, 30, 0.1);
+  --shadow-pop: 0 8px 28px -6px rgba(21, 25, 30, 0.18), 0 2px 6px rgba(21, 25, 30, 0.06);
+
+  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --animate-pop: kp-pop 0.18s var(--ease-apple);
+  --animate-fade: kp-fade 0.18s var(--ease-apple);
+  --animate-rise: kp-rise 0.24s var(--ease-apple);
+}
+
+@keyframes kp-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes kp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes kp-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Единое поле ввода: используется в ui.tsx и в «голых» input на страницах. */
+@utility field {
+  height: 2.25rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: var(--color-paper);
+  font-size: 14px;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 0.15s var(--ease-apple), box-shadow 0.15s var(--ease-apple), background-color 0.15s var(--ease-apple);
+  &::placeholder { color: var(--color-steel); }
+  &:hover { border-color: var(--color-mist); }
+  &:focus { border-color: var(--color-ember); box-shadow: 0 0 0 3px rgba(233, 137, 54, 0.16); }
+  &:disabled { background: var(--color-fog); color: var(--color-steel); }
 }
 
 html,
 body {
-  background: var(--color-paper);
+  background: var(--color-canvas);
   color: var(--color-ink);
 }
 
 body {
   font-family: var(--font-sans);
-  font-feature-settings: "calt" 0, "liga" 0, "cv01", "ss03";
-  letter-spacing: -0.01em;
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-h1 {
+h1, h2 {
   letter-spacing: -0.02em;
+}
+
+::selection {
+  background: var(--color-ember-soft);
+}
+
+:focus-visible {
+  outline: 2px solid rgba(233, 137, 54, 0.55);
+  outline-offset: 2px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
 }
 
 .tabular {
@@ -51,20 +120,39 @@ textarea {
   font: inherit;
 }
 
+/* Нативный select без системной стрелки — своя аккуратная шевронка */
+select.field {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a847c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--color-ember);
+}
+
 /* Карта (Leaflet) */
 .kp-map { z-index: 0; font-family: inherit; }
 .kp-pin { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; border: 2px solid #fff; border-radius: 999px; padding: 3px 9px;
-  font-size: 12px; font-weight: 700; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .12s; cursor: pointer; }
-.kp-pin:hover { transform: translate(-50%, -100%) scale(1.1); }
-.kp-pin-on { background: #000; border-color: #000; transform: translate(-50%, -100%) scale(1.12); }
-.kp-cluster { display: flex; align-items: center; justify-content: center; border-radius: 999px; border: 3px solid #fff; background: #ff5900;
-  color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
-.kp-popup .leaflet-popup-content-wrapper { padding: 0; border-radius: 16px; overflow: hidden; }
+  font-size: 12px; font-weight: 600; color: #fff; box-shadow: 0 2px 8px rgba(21,25,30,.18); transition: transform .15s var(--ease-apple); cursor: pointer; }
+.kp-pin:hover { transform: translate(-50%, -100%) scale(1.08); }
+.kp-pin-on { background: var(--color-carbon); border-color: #fff; transform: translate(-50%, -100%) scale(1.1); }
+.kp-cluster { display: flex; align-items: center; justify-content: center; border-radius: 999px; border: 3px solid rgba(255,255,255,.9); background: var(--color-ember);
+  color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(21,25,30,.18); }
+.kp-popup .leaflet-popup-content-wrapper { padding: 0; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-pop); }
 .kp-popup .leaflet-popup-content { margin: 0; width: 280px !important; }
 .kp-popup .leaflet-popup-content .rounded-card { border: 0; border-radius: 0; box-shadow: none; }
-.kp-map .leaflet-control-zoom a { width: 36px; height: 36px; line-height: 34px; }
+.kp-map .leaflet-control-zoom { border: 0 !important; box-shadow: var(--shadow-lift) !important; border-radius: 12px !important; overflow: hidden; }
+.kp-map .leaflet-control-zoom a { width: 36px; height: 36px; line-height: 34px; color: var(--color-ink); border-color: var(--color-hairline) !important; }
 
 /* Тонкие полосы прокрутки в меню и канбане */
-.kp-scroll { scrollbar-width: thin; scrollbar-color: rgba(125,133,151,.35) transparent; }
+.kp-scroll { scrollbar-width: thin; scrollbar-color: rgba(138,132,124,.35) transparent; }
 .kp-scroll::-webkit-scrollbar { width: 6px; height: 8px; }
-.kp-scroll::-webkit-scrollbar-thumb { background: rgba(125,133,151,.35); border-radius: 4px; }
+.kp-scroll::-webkit-scrollbar-thumb { background: rgba(138,132,124,.35); border-radius: 4px; }
+
+/* Без системных стрелок у числовых полей */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }

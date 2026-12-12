@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowUpRight, ChevronLeft, House, List, LocateFixed, MapPin, Minus, Plus, SlidersHorizontal, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Region } from 'react-native-maps';
 import { Circle, MapHandle, PropertyMap as MapView, PropertyMarker as Marker } from '@/components/PropertyMap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { useCities } from '@/lib/hooks';
 import { toQuery, useSearch } from '@/stores/search';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 type MapPoint = { id: string; title: string; lat: number; lng: number; price: string | number; currency: string };
 type MapListing = Omit<MapPoint, 'lat' | 'lng'> & {
@@ -146,7 +147,7 @@ function CityMap({ listing, cityId }: { listing?: string; cityId: string | null 
           {!listing ? groups.map(({ key, members, latitude, longitude }) => {
             const single = members.length === 1;
             const active = single && selected?.id === members[0].id;
-            return <Marker mapLabel={single ? compactMoney(members[0].price, members[0].currency) : String(members.length)} mapActive={active} key={`${key}:${active}:${members.length}`} coordinate={{ latitude, longitude }}
+            return <Marker mapLabel={single ? compactMoney(members[0].price, members[0].currency) : String(members.length)} mapActive={active} mapGrouped={!single} key={`${key}:${active}:${members.length}`} coordinate={{ latitude, longitude }}
               anchor={markerAnchor} tracksViewChanges={false} zIndex={active ? 2 : 1}
               onPress={(event) => {
                 event.stopPropagation();

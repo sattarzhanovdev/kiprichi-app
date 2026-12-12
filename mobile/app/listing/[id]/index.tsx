@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, ArrowUpRight, Star, BadgeCheck, ChartColumn, ChevronLeft, ChevronRight, Bookmark, MapPin, Maximize, MessageSquare, Phone, Play, Share as ShareIcon } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Dimensions, FlatList, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Dimensions, FlatList, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Circle, PropertyMap as MapView, PropertyMarker as Marker } from '@/components/PropertyMap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +20,7 @@ import { useFavorite } from '@/lib/hooks';
 import { ComplaintSheet, ContactSheet } from '@/components/ListingSheets';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const W = Dimensions.get('window').width;
 const GW = W - 48;

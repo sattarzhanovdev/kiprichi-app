@@ -3,12 +3,13 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { FileText, Plus } from 'lucide-react-native';
 import React from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 
 import { get } from '@/api/client';
 import { Button, EmptyState, Header, Loader, ProgressSteps, Screen, StatusBadge, T, Tag, tabular } from '@/components/ui';
 import { money } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 /** SELL-01: мои объявления частного лица + лимит бесплатных публикаций. */
 export default function MyListings() {

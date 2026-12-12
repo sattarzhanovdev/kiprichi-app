@@ -13,7 +13,6 @@ import {
   Modal,
   PanResponder,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleProp,
@@ -31,20 +30,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, font, inputType, radius, type, TypeVariant } from '@/theme/tokens';
+import RA, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, FadeIn, ZoomIn } from 'react-native-reanimated';
 
-// Keep Android typography slightly more compact while preserving the iOS scale.
+import { Pressable } from './Pressable';
+
+// Android: пропорции выравнивает плагин with-android-design-width (ширина экрана как у iPhone),
+// поэтому шрифты одинаковые на обеих платформах; системное увеличение шрифта на Android не применяем.
 const textScaleLimit = Platform.OS === 'android' ? 1 : 1.3;
-
-function compactAndroidText(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
-  if (Platform.OS !== 'android') return style;
-
-  const { fontSize } = StyleSheet.flatten(style) ?? {};
-  return fontSize === undefined ? style : [style, { fontSize: Math.round(fontSize * 0.8272 * 10) / 10 }];
-}
 
 export const TextInput = React.forwardRef<React.ComponentRef<typeof NativeTextInput>, TextInputProps>(function TextInput({ style, ...props }, ref) {
   return <NativeTextInput ref={ref} maxFontSizeMultiplier={Platform.OS === 'android' ? textScaleLimit : undefined}
-    {...props} style={compactAndroidText(style)} />;
+    {...props} style={style} />;
 });
 
 // ---------- Typography ----------
@@ -56,7 +52,7 @@ export function T({ v = 'body', color, center, style, weight, ...rest }: TextPro
     <Text
       maxFontSizeMultiplier={textScaleLimit}
       {...rest}
-      style={compactAndroidText([type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style])}
+      style={[type[v], wf, color ? { color } : null, center ? { textAlign: 'center' } : null, style]}
     />
   );
 }
@@ -132,7 +128,8 @@ export function IconButton({ children, onPress, label, style, glass }: {
       accessibilityLabel={label}
       hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [s.iconBtn, glass && s.glass, pressed && { opacity: 0.6 }, style]}
+      scaleTo={0.86}
+      style={[s.iconBtn, glass && s.glass, style]}
     >
       {children}
     </Pressable>
@@ -206,6 +203,7 @@ export function Chip({ label, selected, onPress, icon, style }: {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      haptic={onPress ? 'selection' : undefined}
       style={[s.chip, selected && { backgroundColor: colors.emberTint, borderColor: colors.emberTint }, style]}
     >
       {icon ? <View style={{ marginRight: 6 }}>{icon}</View> : null}
@@ -241,7 +239,7 @@ export function StatusBadge({ status }: { status: string }) {
 // ---------- Layout ----------
 export function Card({ children, style, onPress, filled }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; filled?: boolean }) {
   const st = [s.card, filled && { backgroundColor: colors.warmTile, shadowOpacity: 0, elevation: 0 }, style];
-  if (onPress) return <Pressable onPress={onPress} style={({ pressed }) => [...st, pressed && { opacity: 0.85 }]}>{children}</Pressable>;
+  if (onPress) return <Pressable onPress={onPress} style={st}>{children}</Pressable>;
   return <View style={st}>{children}</View>;
 }
 
@@ -325,7 +323,7 @@ export function ListRow({ title, subtitle, left, right, onPress, danger, chevron
   title: string; subtitle?: string; left?: ReactNode; right?: ReactNode; onPress?: () => void; danger?: boolean; chevron?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.listRow, pressed && { opacity: 0.6 }]}>
+    <Pressable onPress={onPress} feedback="highlight" style={s.listRow}>
       {left ? <View style={{ marginRight: 12 }}>{left}</View> : null}
       <View style={{ flex: 1 }}>
         <T v="body" color={danger ? colors.danger : colors.ink}>{title}</T>
@@ -353,9 +351,9 @@ export function Avatar({ name, size = 48, uri, initials }: { name?: string; size
 // ---------- Selection controls ----------
 export function Checkbox({ checked, onChange, label, children }: { checked: boolean; onChange: (v: boolean) => void; label?: string; children?: ReactNode }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={[s.row, { alignItems: 'flex-start', paddingVertical: 8 }]} hitSlop={4}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} haptic="selection" scaleTo={0.97} style={[s.row, { alignItems: 'flex-start', paddingVertical: 8 }]} hitSlop={4}>
       <View style={[s.checkbox, checked && { backgroundColor: colors.ember, borderColor: colors.ember }]}>
-        {checked ? <Check size={16} color={colors.paper} strokeWidth={3} /> : null}
+        {checked ? <RA.View entering={ZoomIn.springify().damping(14).stiffness(320)}><Check size={16} color={colors.paper} strokeWidth={3} /></RA.View> : null}
       </View>
       <View style={{ flex: 1, marginLeft: 12 }}>{label ? <T v="bodySm" color={colors.ink}>{label}</T> : children}</View>
     </Pressable>
@@ -364,30 +362,54 @@ export function Checkbox({ checked, onChange, label, children }: { checked: bool
 
 export function Radio({ selected, onPress, label, subtitle }: { selected: boolean; onPress: () => void; label: string; subtitle?: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} style={[s.radioRow, selected && { borderColor: colors.ember }]}>
+    <Pressable onPress={onPress} haptic="selection" accessibilityRole="radio" accessibilityState={{ selected }} style={[s.radioRow, selected && { borderColor: colors.ember }]}>
       <View style={{ flex: 1 }}>
         <T v="body" weight={500}>{label}</T>
         {subtitle ? <T v="bodySm">{subtitle}</T> : null}
       </View>
-      <View style={[s.radio, selected && { borderColor: colors.ember }]}>{selected ? <View style={s.radioDot} /> : null}</View>
+      <View style={[s.radio, selected && { borderColor: colors.ember }]}>{selected ? <RA.View entering={ZoomIn.springify().damping(14).stiffness(320)} style={s.radioDot} /> : null}</View>
     </Pressable>
   );
 }
 
+const TOGGLE_SPRING = { damping: 18, stiffness: 260, mass: 0.7 };
+
+/** Переключатель как UISwitch: бегунок едет пружиной, цвет перетекает, при удержании бегунок вытягивается. */
 export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const on = useSharedValue(value ? 1 : 0);
+  const held = useSharedValue(0);
+  useEffect(() => { on.value = withSpring(value ? 1 : 0, TOGGLE_SPRING); }, [value, on]);
+  const track = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.value, [0, 1], [colors.line, colors.ember]) }));
+  const knob = useAnimatedStyle(() => {
+    const stretch = held.value * 6;
+    return { width: 24 + stretch, transform: [{ translateX: on.value * (20 - stretch) }] };
+  });
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={[s.toggle, value && { backgroundColor: colors.ember }]}>
-      <View style={[s.knob, value && { transform: [{ translateX: 20 }] }]} />
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} feedback="none" haptic="light"
+      onPressIn={() => { held.value = withSpring(1, TOGGLE_SPRING); }} onPressOut={() => { held.value = withSpring(0, TOGGLE_SPRING); }}
+      onPress={() => onChange(!value)} hitSlop={6}>
+      <RA.View style={[s.toggle, track]}>
+        <RA.View style={[s.knob, knob]} />
+      </RA.View>
     </Pressable>
   );
 }
 
+/** Сегменты как UISegmentedControl: белая «таблетка» переезжает к выбранному сегменту пружиной. */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const [w, setW] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const pos = useSharedValue(index);
+  useEffect(() => { pos.value = withSpring(index, { damping: 20, stiffness: 240, mass: 0.8 }); }, [index, pos]);
+  const segW = options.length ? (w - 8) / options.length : 0;
+  const thumb = useAnimatedStyle(() => ({ width: segW, transform: [{ translateX: pos.value * segW }] }));
   return (
-    <View style={s.segmented}>
+    <View style={s.segmented} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w ? <RA.View pointerEvents="none" style={[s.segmentThumb, thumb]} /> : null}
       {options.map((o) => (
-        <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segment, value === o.value && s.segmentActive]}>
-          <T v="bodySm" weight={500} color={colors.ink}>{o.label}</T>
+        <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: value === o.value }} scaleTo={0.95}
+          haptic={value === o.value ? undefined : 'selection'} onPress={() => onChange(o.value)} style={s.segment}>
+          <T v="bodySm" weight={value === o.value ? 600 : 500} color={colors.ink}>{o.label}</T>
         </Pressable>
       ))}
     </View>
@@ -401,7 +423,7 @@ export function Tabs<K extends string>({ value, items, onChange }: { value: K; i
       {items.map((it) => {
         const on = value === it.key;
         return (
-          <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)} style={[s.pill, on && s.pillOn]}>
+          <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} haptic={on ? undefined : 'selection'} onPress={() => onChange(it.key)} style={[s.pill, on && s.pillOn]}>
             <T v="bodySm" weight={500} color={on ? colors.ember : colors.muted}>
               {it.label}{it.count !== undefined ? ` ${it.count}` : ''}
             </T>
@@ -448,8 +470,18 @@ export function Skeleton({ w = '100%', h = 16, r = 6, style }: { w?: number | `$
   return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: colors.warmTile, opacity: a }, style]} />;
 }
 
-export function Loader() {
-  return <View style={{ padding: 48, alignItems: 'center' }}><ActivityIndicator color={colors.ember} /></View>;
+/**
+ * Индикатор загрузки: по центру свободного места (весь экран, список или блок), крупный и заметный.
+ * Появляется плавно и с короткой задержкой — быстрые загрузки не мигают спиннером.
+ */
+export function Loader({ label, inline }: { label?: string; inline?: boolean }) {
+  return (
+    <RA.View entering={FadeIn.delay(120).duration(220)} style={inline ? s.loaderInline : s.loader}
+      accessible accessibilityRole="progressbar" accessibilityLabel={label || 'Загрузка'}>
+      <View style={s.loaderBadge}><ActivityIndicator size="large" color={colors.ember} /></View>
+      {label ? <T v="bodySm" color={colors.muted} style={{ marginTop: 12 }}>{label}</T> : null}
+    </RA.View>
+  );
 }
 
 export function ErrorState({ error, onRetry }: { error: any; onRetry?: () => void }) {
@@ -520,7 +552,7 @@ export function Sheet({ visible, onClose, onDismiss, children, title, dismissibl
     <Modal visible={visible || presented} transparent animationType="none" onShow={() => setPresented(true)}
       onRequestClose={dismissible ? onClose : () => {}} onDismiss={onDismiss} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress, backgroundColor: colors.overlay }]}>
-        <Pressable disabled={!dismissible} style={StyleSheet.absoluteFill} onPress={() => (Keyboard.isVisible() ? Keyboard.dismiss() : onClose())}
+        <Pressable feedback="none" disabled={!dismissible} style={StyleSheet.absoluteFill} onPress={() => (Keyboard.isVisible() ? Keyboard.dismiss() : onClose())}
           accessibilityRole="button" accessibilityLabel="Закрыть" />
       </Animated.View>
       <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -596,6 +628,9 @@ export function KV({ label, value }: { label: string; value?: string | number | 
 
 export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
+  loader: { flex: 1, minHeight: 220, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  loaderInline: { minHeight: 96, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  loaderBadge: { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', shadowColor: '#5B4A36', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   btn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
   glass: { backgroundColor: colors.glass, width: 48, height: 48, borderRadius: 24 },
@@ -608,7 +643,7 @@ export const s = StyleSheet.create({
   pill: { minHeight: 36, paddingHorizontal: 16, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, justifyContent: 'center' },
   pillOn: { backgroundColor: colors.emberTint, borderColor: colors.emberTint },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.canvas },
-  listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, minHeight: 56 },
+  listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, minHeight: 56, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 12 },
   checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.2, borderColor: colors.line, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   radioRow: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.paper, backgroundColor: colors.paper, marginBottom: 10, shadowColor: '#5B4A36', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
@@ -617,7 +652,7 @@ export const s = StyleSheet.create({
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.paper },
   segmented: { flexDirection: 'row', backgroundColor: colors.warmTile, borderRadius: 22, padding: 4 },
   segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: 'transparent' },
-  segmentActive: { backgroundColor: colors.paper, borderColor: colors.paper },
+  segmentThumb: { position: 'absolute', top: 4, left: 4, height: 36, borderRadius: 18, backgroundColor: colors.paper, shadowColor: '#5B4A36', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   sheet: { backgroundColor: colors.paper, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, padding: 16, paddingTop: 8, maxHeight: '90%', shadowColor: colors.abyss, shadowOpacity: 0.15, shadowRadius: 24, shadowOffset: { width: 0, height: -4 }, elevation: 16 },
   sheetViewport: { flex: 1, justifyContent: 'flex-end' },
   sheetGrip: { minHeight: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },

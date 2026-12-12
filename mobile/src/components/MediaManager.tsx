@@ -2,12 +2,13 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, Star, Trash2 } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { del, patch, uploadMedia } from '@/api/client';
 import { colors, radius } from '@/theme/tokens';
 
 import { Button, T, toast } from './ui';
+import { Pressable } from './Pressable';
 
 export type MediaItem = { id: string; kind: string; url: string | null; poster_url?: string | null; is_cover: boolean; status: string };
 

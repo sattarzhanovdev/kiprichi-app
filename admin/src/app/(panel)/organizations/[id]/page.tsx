@@ -21,32 +21,32 @@ export default function OrganizationPage() {
   ];
   return (
     <div className="space-y-5">
-      <button onClick={() => router.back()} className="text-sm text-graphite hover:text-ink">← Назад</button>
+      <button onClick={() => router.back()} className="text-sm font-medium text-ember-ink transition-opacity hover:opacity-75">‹ Назад</button>
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-card bg-ember-tint text-2xl font-semibold text-ember">
+        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-card bg-ember-soft text-2xl font-semibold text-ember-ink">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {o.logo ? <img src={o.logo} alt="" className="h-full w-full object-cover" /> : o.name[0]}
         </div>
         <div>
           <div className="flex items-center gap-2"><Badge>{o.type}</Badge><Status s={o.verification_status} /></div>
-          <h1 className="mt-1 text-[28px] font-semibold leading-9">{o.name}</h1>
+          <h1 className="mt-1 text-[28px] font-semibold leading-9 tracking-[-0.022em]">{o.name}</h1>
           <div className="text-sm text-graphite">На платформе с {fmtDate(o.created_at, false)}</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-6 gap-3">
+      <div className="grid grid-cols-6 gap-4">
         {stats.map(([l, v]) => <Card key={l} className="p-4"><div className="text-xs text-graphite">{l}</div><div className="tabular mt-1 text-2xl font-semibold">{v}</div></Card>)}
       </div>
 
       <div className="grid grid-cols-[1fr_360px] gap-5">
         <div className="space-y-5">
           <Card className="p-6">
-            <h2 className="mb-3 text-lg font-semibold">Объявления</h2>
+            <h2 className="mb-3 text-[17px] font-semibold">Объявления</h2>
             {o.listings.length ? <div className="grid grid-cols-2 gap-1">{o.listings.map((l: any) => <ListingMini key={l.id} l={l} />)}</div> : <p className="text-sm text-steel">Объявлений нет</p>}
-            {o.stats.listings > o.listings.length ? <Link href={`/listings?organization=${o.id}`} className="mt-2 block text-sm text-ember">Показаны последние {o.listings.length}</Link> : null}
+            {o.stats.listings > o.listings.length ? <Link href={`/listings?organization=${o.id}`} className="mt-2 block text-sm text-ember-ink">Показаны последние {o.listings.length}</Link> : null}
           </Card>
           <Card className="p-6">
-            <h2 className="mb-3 text-lg font-semibold">Последние лиды</h2>
+            <h2 className="mb-3 text-[17px] font-semibold">Последние лиды</h2>
             {o.leads.length ? (
               <Table head={["Клиент", "Этап", "Откуда", "Кто ведёт", "Создан"]}>
                 {o.leads.map((l: any) => (
@@ -72,7 +72,7 @@ export default function OrganizationPage() {
             <h2 className="mb-3 font-semibold">Тариф</h2>
             {o.subscription ? (
               <div className="text-sm">
-                <div className="flex items-center justify-between"><span className="text-lg font-semibold">{o.subscription.plan}</span><Status s={o.subscription.status} /></div>
+                <div className="flex items-center justify-between"><span className="text-[17px] font-semibold">{o.subscription.plan}</span><Status s={o.subscription.status} /></div>
                 <div className="mt-1 text-graphite">Оплачено на {o.subscription.period} мес. · до {fmtDate(o.subscription.ends_at, false)}</div>
               </div>
             ) : <p className="text-sm text-steel">Без платного тарифа</p>}
@@ -81,7 +81,7 @@ export default function OrganizationPage() {
             <h2 className="mb-3 font-semibold">Сотрудники · {o.members.length}</h2>
             <div className="space-y-1">
               {o.members.map((m: any) => (
-                <Link key={m.id} href={`/users/${m.id}`} className="flex items-center gap-3 rounded-card p-2 hover:bg-fog">
+                <Link key={m.id} href={`/users/${m.id}`} className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-fog">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-fog font-semibold">{m.name[0]}</div>
                   <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{m.name}</div><div className="text-xs text-pewter">{m.role}</div></div>
                   {m.status !== "ACTIVE" ? <Badge>{m.status === "INVITED" ? "Приглашён" : "Отключён"}</Badge> : null}

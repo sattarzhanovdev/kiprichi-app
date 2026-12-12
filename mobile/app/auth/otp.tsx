@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { get, post } from '@/api/client';
 import { TextInput, Button, Header, Screen, T } from '@/components/ui';
@@ -9,6 +9,7 @@ import { track } from '@/lib/analytics';
 import { formatPhone } from '@/lib/format';
 import { useSession } from '@/stores/session';
 import { colors, radius, type } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const LEN = 4;
 

@@ -186,6 +186,8 @@ class AllReels(StaffView):
         qs = Reel.objects.select_related("media", "author", "listing")
         if request.query_params.get("status"):
             qs = qs.filter(status__in=request.query_params["status"].split(","))
+        else:
+            qs = qs.exclude(status="DELETED")  # удалённые — только на своей вкладке
 
         def row(r):
             d = reel_admin_dict(r, request)

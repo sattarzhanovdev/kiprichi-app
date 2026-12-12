@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Bell, Bookmark } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Dimensions, FlatList, Pressable, View } from 'react-native';
+import { Dimensions, FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { del, get, patch } from '@/api/client';
@@ -11,6 +11,7 @@ import { Avatar, Button, EmptyState, Loader, Segmented, T, Tag, toast } from '@/
 import { useSearch } from '@/stores/search';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const W = Dimensions.get('window').width;
 

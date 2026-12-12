@@ -30,7 +30,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 function Section({ title, children, extra }: { title: string; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <Card className="p-6">
-      <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">{title}</h2>{extra}</div>
+      <div className="mb-4 flex items-center justify-between"><h2 className="text-[17px] font-semibold">{title}</h2>{extra}</div>
       {children}
     </Card>
   );
@@ -72,7 +72,7 @@ export default function ListingPage() {
 
   return (
     <div className="space-y-5">
-      <button onClick={() => router.back()} className="text-sm text-graphite hover:text-ink">← Назад</button>
+      <button onClick={() => router.back()} className="text-sm font-medium text-ember-ink transition-opacity hover:opacity-75">‹ Назад</button>
 
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
@@ -81,7 +81,7 @@ export default function ListingPage() {
             {l.is_verified ? <Badge tone="ember">Проверенный автор</Badge> : null}
             {l.complaints ? <Badge tone="danger">Жалоб: {l.complaints}</Badge> : null}
           </div>
-          <h1 className="mt-2 text-[28px] font-semibold leading-9">{l.title || "Без названия"}</h1>
+          <h1 className="mt-2 text-[28px] font-semibold leading-9 tracking-[-0.022em]">{l.title || "Без названия"}</h1>
           <div className="mt-1 text-graphite">{[l.city, l.district ? `${l.district} район` : null, l.address].filter(Boolean).join(", ")}{l.complex ? ` · ЖК «${l.complex}»` : ""}</div>
         </div>
         <div className="shrink-0 text-right">
@@ -93,7 +93,7 @@ export default function ListingPage() {
       </div>
 
       {l.flags?.length ? (
-        <div className="rounded-card bg-warning-tint p-3 text-sm text-warning"><b>Автопроверка нашла:</b> {l.flags.map((f: string) => FLAGS[f] || f).join(", ")}</div>
+        <div className="rounded-xl bg-warning-tint px-4 py-3 text-sm text-warning"><b>Автопроверка нашла:</b> {l.flags.map((f: string) => FLAGS[f] || f).join(", ")}</div>
       ) : null}
 
       <div className="grid grid-cols-[1fr_380px] gap-5">
@@ -104,10 +104,10 @@ export default function ListingPage() {
               {photos.slice(0, 5).map((m: any, i: number) => (
                 <button key={m.id || i} onClick={() => setPhoto(i)} className={`relative overflow-hidden rounded-card bg-fog ${span(photos.length, i)}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.kind === "video" ? m.poster || m.url : m.url} alt="" className={`h-full w-full transition-transform hover:scale-105 ${m.kind === "plan" ? "object-contain" : "object-cover"}`} />
+                  <img src={m.kind === "video" ? m.poster || m.url : m.url} alt="" className={`h-full w-full transition-transform duration-500 ease-[var(--ease-apple)] hover:scale-[1.03] ${m.kind === "plan" ? "object-contain" : "object-cover"}`} />
                   {m.kind === "plan" ? <span className="absolute left-2 top-2"><Badge>Планировка</Badge></span> : null}
                   {m.kind === "video" ? <span className="absolute left-2 top-2"><Badge tone="dark">Видео</Badge></span> : null}
-                  {i === 4 && photos.length > 5 ? <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-lg font-semibold text-white">ещё {photos.length - 5}</span> : null}
+                  {i === 4 && photos.length > 5 ? <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[17px] font-semibold text-white">ещё {photos.length - 5}</span> : null}
                 </button>
               ))}
             </div>
@@ -122,15 +122,15 @@ export default function ListingPage() {
             {l.attributes_list?.length ? (
               <div className="grid grid-cols-2 gap-x-8">
                 {l.attributes_list.map((a: any) => (
-                  <div key={a.label} className="flex justify-between gap-3 border-b border-fog py-2.5 text-sm"><span className="text-graphite">{a.label}</span><span className="text-right font-medium">{a.value}</span></div>
+                  <div key={a.label} className="flex justify-between gap-3 border-b border-hairline py-2.5 text-sm"><span className="text-graphite">{a.label}</span><span className="text-right font-medium">{a.value}</span></div>
                 ))}
               </div>
             ) : <p className="text-sm text-steel">Характеристики не заполнены</p>}
           </Section>
 
-          <Section title="Жалобы" extra={l.complaints_list.length ? <Link href="/complaints" className="text-sm text-ember hover:underline">Все жалобы →</Link> : null}>
+          <Section title="Жалобы" extra={l.complaints_list.length ? <Link href="/complaints" className="text-sm text-ember-ink transition-opacity hover:opacity-75">Все жалобы ›</Link> : null}>
             {l.complaints_list.length ? (
-              <div className="divide-y divide-fog">
+              <div className="divide-y divide-hairline">
                 {l.complaints_list.map((c: any) => (
                   <div key={c.id} className="flex items-start justify-between gap-4 py-3">
                     <div>
@@ -148,7 +148,7 @@ export default function ListingPage() {
 
           {l.reels?.length ? (
             <Section title="Reels с этим объектом">
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-4 gap-4">
                 {l.reels.map((r: any) => (
                   <a key={r.id} href={r.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-card bg-fog">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -193,7 +193,7 @@ export default function ListingPage() {
               {l.moderated_by ? <div className="flex justify-between"><span className="text-graphite">Проверил</span><span>{l.moderated_by}</span></div> : null}
             </div>
             {l.rejection_reason || l.rejection_comment ? (
-              <div className="mt-3 rounded-card bg-danger-tint p-3 text-sm text-danger">Причина отказа: {l.rejection_reason || ""} {l.rejection_comment}</div>
+              <div className="mt-3 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger">Причина отказа: {l.rejection_reason || ""} {l.rejection_comment}</div>
             ) : null}
             <div className="mt-4 flex gap-2">
               {l.status === "PUBLISHED" ? <Button variant="danger" className="flex-1" onClick={() => setModal("hide")}>Скрыть объявление</Button> : null}
@@ -204,14 +204,14 @@ export default function ListingPage() {
 
           <Card className="p-5">
             <div className="mb-3 text-sm font-semibold text-graphite">Автор</div>
-            <Link href={`/users/${l.author.id}`} className="flex items-center gap-3 hover:text-ember">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-ember-tint font-semibold text-ember">{(l.author.name || "?")[0]}</div>
+            <Link href={`/users/${l.author.id}`} className="flex items-center gap-3 hover:text-ember-ink">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-ember-soft font-semibold text-ember-ink">{(l.author.name || "?")[0]}</div>
               <div>
                 <div className="font-semibold">{l.author.name || "Без имени"}</div>
                 <div className="text-sm text-graphite">{l.author.phone} · {l.author.type}</div>
               </div>
             </Link>
-            {l.organization ? <Link href={`/organizations/${l.organization.id}`} className="mt-3 block rounded-card bg-fog px-3 py-2 text-sm hover:text-ember">{l.organization.name} →</Link> : null}
+            {l.organization ? <Link href={`/organizations/${l.organization.id}`} className="mt-3 block rounded-card bg-fog px-3 py-2 text-sm hover:text-ember-ink">{l.organization.name} ›</Link> : null}
             <div className="mt-3 text-sm text-graphite">Всего объявлений: {l.author_listings} · отклонено: {l.author_rejected}</div>
           </Card>
 
@@ -224,15 +224,15 @@ export default function ListingPage() {
       </div>
 
       {photo !== null ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85" onClick={() => setPhoto(null)}>
-          <button className="absolute left-6 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full bg-white/15 text-2xl text-white" onClick={(e) => { e.stopPropagation(); setPhoto((photo - 1 + photos.length) % photos.length); }}>‹</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-carbon/90 backdrop-blur-sm animate-fade" onClick={() => setPhoto(null)}>
+          <button className="absolute left-6 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full bg-white/15 text-2xl text-white backdrop-blur-md transition-colors hover:bg-white/25" onClick={(e) => { e.stopPropagation(); setPhoto((photo - 1 + photos.length) % photos.length); }}>‹</button>
           {photos[photo].kind === "video" ? (
             <video src={photos[photo].url} controls autoPlay className="max-h-[88vh] max-w-[86vw] rounded-card" onClick={(e) => e.stopPropagation()} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photos[photo].url} alt="" className="max-h-[88vh] max-w-[86vw] rounded-card object-contain" onClick={(e) => e.stopPropagation()} />
           )}
-          <button className="absolute right-6 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full bg-white/15 text-2xl text-white" onClick={(e) => { e.stopPropagation(); setPhoto((photo + 1) % photos.length); }}>›</button>
+          <button className="absolute right-6 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full bg-white/15 text-2xl text-white backdrop-blur-md transition-colors hover:bg-white/25" onClick={(e) => { e.stopPropagation(); setPhoto((photo + 1) % photos.length); }}>›</button>
           <div className="absolute bottom-6 text-sm text-white/80">{photo + 1} из {photos.length}</div>
         </div>
       ) : null}

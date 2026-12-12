@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Megaphone, Pencil, Upload } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, Dimensions, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Dimensions, FlatList, StyleSheet, View } from 'react-native';
 
 import { del, get, idem, post } from '@/api/client';
 import { useChatUnread } from '@/components/ChatNotifications';
@@ -15,6 +15,7 @@ import { Avatar, Button, Header, KV, Loader, Screen, Sheet, T, tabular, toast } 
 import { ago, LISTING_STATUS, money, STAGES } from '@/lib/format';
 import { usePay } from '@/lib/pay';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const W = Dimensions.get('window').width;
 

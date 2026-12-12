@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 
+import { Icon } from "./Icons";
 import { Status } from "./ui";
 
 export const shortPrice = (usd: any) => {
@@ -16,13 +17,13 @@ export const params = (l: any) => [l.rooms ? `${l.rooms}-комн.` : null, l.ar
 /** Мини-карточка объявления: фото, цена, заголовок, район. */
 export function ListingMini({ l, compact }: { l: any; compact?: boolean }) {
   return (
-    <Link href={`/listings/${l.id}`} className="group flex gap-3 rounded-card p-2 hover:bg-fog">
+    <Link href={`/listings/${l.id}`} className="group flex gap-3 rounded-xl p-2 transition-colors hover:bg-fog">
       <div className={`${compact ? "h-14 w-14" : "h-16 w-20"} shrink-0 overflow-hidden rounded-[10px] bg-fog`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {l.cover ? <img src={l.cover} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xl">🏠</div>}
+        {l.cover ? <img src={l.cover} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-mist"><Icon name="home" size={18} /></div>}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold group-hover:text-ember">{l.title}</div>
+        <div className="truncate text-sm font-semibold group-hover:text-ember-ink">{l.title}</div>
         <div className="truncate text-xs text-graphite">{[l.category, l.district, params(l)].filter(Boolean).join(" · ")}</div>
         <div className="mt-0.5 flex items-center gap-2 text-sm font-semibold">{fullPrice(l.price, l.currency)}{l.status && l.status !== "PUBLISHED" ? <Status s={l.status} /> : null}</div>
       </div>

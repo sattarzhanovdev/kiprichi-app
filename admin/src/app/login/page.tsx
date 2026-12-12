@@ -41,19 +41,18 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen">
-      <div className="hidden w-[44%] flex-col justify-between bg-abyss p-12 text-paper lg:flex">
-        <div className="text-xl font-semibold">Кирпичи</div>
-        <div>
-          <h1 className="text-5xl font-semibold leading-[1.1] tracking-tight">Админ-панель платформы</h1>
-          <p className="mt-4 max-w-md text-mist">Модерация, проверка ролей, жалобы, тарифы, бонусы и финансы — в одном месте.</p>
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <div className="w-full max-w-[400px] animate-rise">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-ember text-2xl font-semibold text-white shadow-[0_6px_16px_-4px_rgba(184,97,26,0.45)]">К</div>
+          <h1 className="mt-5 text-[26px] font-semibold tracking-[-0.022em]">Кирпичи</h1>
+          <p className="mt-1 text-sm text-pewter">Панель управления платформой</p>
         </div>
-        <div className="text-xs text-steel">Все действия записываются в журнал аудита</div>
-      </div>
-      <div className="flex flex-1 items-center justify-center p-6">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-4">
-          <h2 className="text-2xl font-semibold">{step === "password" ? "Вход для сотрудников" : "Код подтверждения"}</h2>
-          <p className="text-sm text-graphite">{step === "password" ? "Телефон и пароль сотрудника платформы" : testOtp ? "Введите тестовый код администратора" : `Мы отправили код на ${phone}.`}</p>
+        <form onSubmit={submit} className="space-y-4 rounded-[20px] border border-line-soft bg-paper p-7 shadow-lift">
+          <div>
+            <h2 className="text-[19px] font-semibold">{step === "password" ? "Вход для сотрудников" : "Код подтверждения"}</h2>
+            <p className="mt-1 text-sm text-pewter">{step === "password" ? "Телефон и пароль сотрудника платформы" : testOtp ? "Введите тестовый код администратора" : `Мы отправили код на ${phone}.`}</p>
+          </div>
           <ErrorBox error={error} />
           {step === "password" ? (
             <>
@@ -68,6 +67,7 @@ export default function Login() {
           </Button>
           {step === "code" ? <Button type="button" variant="ghost" className="w-full" onClick={() => setStep("password")}>Назад</Button> : null}
         </form>
+        <p className="mt-6 text-center text-xs text-steel">Все действия записываются в журнал аудита</p>
       </div>
     </div>
   );

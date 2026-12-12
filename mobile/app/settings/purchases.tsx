@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowRight, Receipt } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { get } from '@/api/client';
 import { EmptyState, Header, Loader, Screen, T, Tag, tabular } from '@/components/ui';
 import { dmy, money } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const ST: Record<string, [string, any]> = { PAID: ['Оплачено', 'success'], PENDING: ['Ожидает оплаты', 'warning'], FAILED: ['Не прошла', 'danger'], EXPIRED: ['Истёк', 'neutral'], REFUNDED: ['Возврат', 'neutral'] };
 

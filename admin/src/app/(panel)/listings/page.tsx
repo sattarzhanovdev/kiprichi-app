@@ -33,8 +33,8 @@ function Listings() {
       <PageHeader title="Объявления" subtitle={list.count !== null ? `Найдено: ${list.count}` : "Все объявления на платформе"}
         actions={<Link href="/map"><Button variant="secondary">Показать на карте</Button></Link>} />
       <Tabs value={status} onChange={setStatus} items={STATUS_TABS} />
-      <div className="mb-4 grid grid-cols-[1fr_200px_160px_200px] gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск: заголовок, адрес, имя или телефон автора" className="h-10 rounded-lg border border-[#d9dde5] bg-white px-3 text-sm outline-none focus:border-ember" />
+      <div className="mb-4 grid grid-cols-[1fr_200px_190px_200px] gap-3">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск: заголовок, адрес, имя или телефон автора" className="field px-3" />
         <Select value={category} onChange={(e) => setCategory(e.target.value)} options={[["", "Все категории"], ...((filters.data?.categories || []).map((c: any) => [c.code, c.name]) as [string, string][])]} />
         <Select value={deal} onChange={(e) => setDeal(e.target.value)} options={[["", "Продажа и аренда"], ["SALE", "Продажа"], ["RENT", "Аренда"]]} />
         <Select value={district} onChange={(e) => setDistrict(e.target.value)} options={[["", "Все районы"], ...((filters.data?.districts || []).map((d: any) => [d.id, d.name]) as [string, string][])]} />
@@ -42,10 +42,10 @@ function Listings() {
       {list.loading && !list.items.length ? <Spinner /> : (
         <Table head={["Объект", "Цена", "Район", "Автор", "Статус", "Просмотры", "Создано"]} empty={!list.items.length}>
           {list.items.map((l) => (
-            <tr key={l.id} className="cursor-pointer hover:bg-fog/60" onClick={() => router.push(`/listings/${l.id}`)}>
+            <tr key={l.id} className="cursor-pointer" onClick={() => router.push(`/listings/${l.id}`)}>
               <Td>
                 <Link href={`/listings/${l.id}`} className="flex items-center gap-3">
-                  <div className="h-12 w-16 shrink-0 overflow-hidden rounded-[8px] bg-fog">
+                  <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-fog">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {l.cover ? <img src={l.cover} alt="" className="h-full w-full object-cover" /> : null}
                   </div>

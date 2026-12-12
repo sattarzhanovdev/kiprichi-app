@@ -1,16 +1,18 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Alert, FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { del, get, patch } from '@/api/client';
 import { ArtEmpty, Chip, Fab, Panel, PillTabs, RoundCheck, TabHeader } from '@/components/MockKit';
 import { mock } from '@/components/Mockup';
+import { SwipeActions } from '@/components/SwipeActions';
 import { TaskSheet } from '@/components/TaskSheet';
-import { Loader, T } from '@/components/ui';
+import { Loader, T, toast } from '@/components/ui';
 import { date, time } from '@/lib/format';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 /** R-24: задачи — сегодня, просрочено, предстоящие, выполненные + быстрое создание. */
 export default function Tasks() {
@@ -19,6 +21,20 @@ export default function Tasks() {
   const qc = useQueryClient();
   const [f, setF] = useState('today');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const confirmDelete = (t: any) => Alert.alert('Удалить задачу?', t.title, [
+    { text: 'Отмена', style: 'cancel' },
+    {
+      text: 'Удалить', style: 'destructive', onPress: async () => {
+        try {
+          await del(`/crm/tasks/${t.id}/`);
+          q.refetch();
+        } catch (e: any) {
+          toast(e?.message || 'Не удалось удалить задачу');
+        }
+      },
+    },
+  ]);
   const q = useInfiniteQuery({
     queryKey: ['tasks', f],
     queryFn: ({ pageParam }) => get('/crm/tasks/', { filter: f, cursor: pageParam }),
@@ -51,10 +67,11 @@ export default function Tasks() {
             const overdue = !t.done && t.due_at && new Date(t.due_at) < new Date();
             const who = t.lead_name || t.contact_name;
             return (
+              <SwipeActions onEdit={() => setEditing(t)} onDelete={() => confirmDelete(t)}>
               <Panel style={{ flexDirection: 'row', alignItems: 'center', padding: 14 }}>
                 <RoundCheck checked={t.done} onPress={() => toggle(t)} />
                 <Pressable style={{ flex: 1, marginLeft: 12 }} onPress={() => t.lead && router.push(`/b2b/lead/${t.lead}`)}
-                  onLongPress={async () => { await del(`/crm/tasks/${t.id}/`); q.refetch(); }}>
+                  onLongPress={() => confirmDelete(t)}>
                   <T v="body" weight={500} color={t.done ? mock.muted : colors.ink} style={t.done ? { textDecorationLine: 'line-through' } : undefined}>{t.title}</T>
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                     {t.due_at ? <Chip label={`${date(t.due_at)}, ${time(t.due_at)}`} t={overdue ? 'red' : t.done ? 'muted' : 'accent'} /> : null}
@@ -63,6 +80,7 @@ export default function Tasks() {
                   </View>
                 </Pressable>
               </Panel>
+              </SwipeActions>
             );
           }}
           ListEmptyComponent={<ArtEmpty art="cottage" title={f === 'overdue' ? 'Просроченных нет' : 'Задач нет'}
@@ -72,6 +90,7 @@ export default function Tasks() {
       )}
       <Fab label="Новая задача" onPress={() => setOpen(true)} />
       <TaskSheet visible={open} onClose={() => setOpen(false)} onSaved={() => qc.invalidateQueries({ queryKey: ['tasks'] })} />
+      <TaskSheet visible={!!editing} task={editing} onClose={() => setEditing(null)} onSaved={() => qc.invalidateQueries({ queryKey: ['tasks'] })} />
     </View>
   );
 }

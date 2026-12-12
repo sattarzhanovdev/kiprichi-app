@@ -14,7 +14,7 @@ export default function Organizations() {
         <Table head={["Название", "Тип", "ИНН", "Телефон", "Сотрудников", "Проверка", "Создана"]} empty={!list.items.length}>
           {list.items.map((o) => (
             <tr key={o.id}>
-              <Td><Link href={`/organizations/${o.id}`} className="font-medium text-ember hover:underline">{o.name}</Link></Td><Td><Badge>{TYPE[o.type]}</Badge></Td><Td className="tabular">{o.inn}</Td>
+              <Td><Link href={`/organizations/${o.id}`} className="font-medium text-ember-ink transition-opacity hover:opacity-75">{o.name}</Link></Td><Td><Badge>{TYPE[o.type]}</Badge></Td><Td className="tabular">{o.inn}</Td>
               <Td className="tabular">{o.phone}</Td><Td className="tabular">{o.members}</Td><Td><Status s={o.verification_status} /></Td><Td>{fmtDate(o.created_at, false)}</Td>
             </tr>
           ))}

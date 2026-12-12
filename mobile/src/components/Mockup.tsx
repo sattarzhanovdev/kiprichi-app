@@ -1,10 +1,11 @@
 import { Image, ImageSource } from 'expo-image';
 import { LucideIcon } from 'lucide-react-native';
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { T } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { Pressable } from './Pressable';
 
 export const mock = {
   paper: '#F4F1EC',

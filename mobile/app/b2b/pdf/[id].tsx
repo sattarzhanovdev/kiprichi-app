@@ -5,12 +5,13 @@ import { useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { Eye, Send } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, Dimensions, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Dimensions, StyleSheet, View } from 'react-native';
 
 import { get, post } from '@/api/client';
 import { ArtTile, BlockTitle, Panel } from '@/components/MockKit';
 import { Button, Header, Loader, Screen, T, toast, Toggle } from '@/components/ui';
 import { colors } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const FIELDS: [string, string, string][] = [
   ['price', 'Цена', 'И цена за м²'],

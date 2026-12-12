@@ -131,7 +131,7 @@ export default function SellWizard() {
           </View>
           <Checkbox checked={v.hide_exact_address} onChange={(x) => set({ hide_exact_address: x })} label="Не показывать номер дома в объявлении" />
           <View style={{ height: 16 }} />
-          {form.isLoading ? <Loader /> : <DynamicFields fields={form.data?.fields || []} values={v.attributes} onChange={setAttr} errors={errors} />}
+          {form.isLoading ? <Loader inline /> : <DynamicFields fields={form.data?.fields || []} values={v.attributes} onChange={setAttr} errors={errors} />}
         </>
       ) : null}
 

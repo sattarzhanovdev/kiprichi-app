@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import React, { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { get, idem, post } from '@/api/client';
 import { ArtEmpty, ArtName, ArtTile, Chip, Panel } from '@/components/MockKit';
@@ -9,6 +9,7 @@ import { Button, Header, Loader, Screen, Sheet, T, tabular, toast } from '@/comp
 import { money, num } from '@/lib/format';
 import { track } from '@/lib/analytics';
 import { colors, radius } from '@/theme/tokens';
+import { Pressable } from '@/components/Pressable';
 
 const SHOP_ART: Record<string, ArtName> = { raise: 'building', highlight: 'villa', analytics_report: 'plans', slot: 'blocks' };
 
