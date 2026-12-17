@@ -2,6 +2,7 @@
 export const ACTIONS: Record<string, string> = {
   "cabinet.switch": "Переключил кабинет", "listing.approve": "Опубликовал объявление", "listing.reject": "Отклонил объявление",
   "listing.submit": "Отправил объявление на проверку", "listing.block": "Заблокировал объявление", "listing.archive": "Снял объявление",
+  "listing.hide": "Скрыл объявление", "listing.restore": "Вернул объявление в публикацию",
   "pd.view_account": "Открыл личные данные пользователя", "pd.view_contact": "Открыл контакт клиента", "pd.export": "Выгрузил личные данные",
   "property.create": "Добавил объект в CRM", "property.delete": "Удалил объект из CRM", "property.update": "Изменил объект в CRM",
   "admin.login": "Вошёл в админку", "admin.login_failed": "Неудачная попытка входа",
@@ -49,3 +50,20 @@ export const STAGE: Record<string, [string, "warning" | "ember" | "success" | "n
   NEW: ["Новый", "warning"], FIRST_CONTACT: ["Первый контакт", "ember"], VIEWING: ["Показ", "ember"],
   NEGOTIATION: ["Переговоры", "ember"], WON: ["Сделка", "success"], LOST: ["Проигран", "neutral"],
 };
+
+/** Виды операций с кирпичами. */
+export const LEDGER_KIND: Record<string, string> = {
+  TASK: "Задание", REFERRAL: "Приглашение", PROMO: "Акция", COMPENSATION: "Компенсация", SPEND: "Трата",
+  REFUND: "Возврат", REVERSAL: "Отмена операции", EXPIRE: "Сгорание", TOPUP: "Пополнение",
+};
+export const ORG_ROLE: Record<string, string> = {
+  OWNER: "Владелец", MANAGER: "Руководитель", REALTOR: "Риелтор", ASSISTANT: "Ассистент", OBSERVER: "Наблюдатель",
+};
+export const STAFF_ROLE: Record<string, string> = {
+  SUPERADMIN: "Суперадмин", MODERATOR: "Модератор", SENIOR_MODERATOR: "Старший модератор", FINANCE: "Финансы", CONTENT: "Контент", SUPPORT: "Поддержка",
+};
+
+export function plural(n: number, [one, few, many]: [string, string, string]) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many;
+}

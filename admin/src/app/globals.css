@@ -19,6 +19,7 @@
   --color-paper: #ffffff;
   --color-canvas: #f4f1ec; /* фон приложения */
   --color-fog: #f2eee8; /* заливка полей, hover строк */
+  --color-track: #ece7e0; /* плитки и заглушки фото, как в приложении */
   --color-mist: #cdc6bc;
   --color-line: #d4cec6; /* рамки полей */
   --color-line-soft: #e8e3dc; /* рамки карточек */
@@ -38,6 +39,8 @@
   --color-info-tint: #edf1f6;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --font-display: var(--font-gilroy), var(--font-sans);
 
   --radius-tag: 999px;
   --radius-card: 14px;

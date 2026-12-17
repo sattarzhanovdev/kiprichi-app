@@ -2,7 +2,7 @@
 import { humanize } from "@/lib/ru";
 import { useEffect, useState } from "react";
 
-import { Badge, Button, ErrorBox, Input, Modal, PageHeader, Spinner, Status, Table, Tabs, Td, Textarea, toast } from "@/components/ui";
+import { Badge, Button, ErrorBox, Input, Modal, ORDER_STATUS, PageHeader, Spinner, Status, Table, Tabs, Td, Textarea, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate, money, usePaged } from "@/lib/hooks";
 
@@ -48,7 +48,7 @@ export default function Finance() {
               <Td><div className="font-medium">{o.title}</div><div className="text-xs text-pewter">№ {String(o.id).slice(0, 8)}</div></Td>
               <Td>{o.account.name}<div className="tabular text-xs text-pewter">{o.account.phone}</div></Td>
               <Td className="tabular font-medium">{money(o.amount, o.currency)}</Td>
-              <Td><Status s={o.status} /></Td>
+              <Td><Status s={o.status} label={ORDER_STATUS[o.status]} /></Td>
               <Td>{fmtDate(o.created_at)}</Td>
               <Td>{fmtDate(o.paid_at)}</Td>
               <Td><Button size="sm" variant="ghost" onClick={() => open(o)}>Детали</Button></Td>

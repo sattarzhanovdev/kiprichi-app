@@ -1,14 +1,18 @@
 "use client";
-import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { Expandable, fmtDay, Group, Hero, Listings, Note, num, Reels, Row, Section, Stat, Tag } from "@/components/Detail";
 import { GiveBricks } from "@/components/GiveBricks";
-import { Badge, Button, Card, ErrorBox, Modal, PageHeader, Spinner, Status, Table, Td, Textarea, toast } from "@/components/ui";
+import { Button, ErrorBox, Modal, ORDER_STATUS, Spinner, STATUS_LABEL, Status, Textarea, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate, money, useApi } from "@/lib/hooks";
+import { LEDGER_KIND, ORG_ROLE, plural, STAFF_ROLE } from "@/lib/ru";
 
-/** A-02: карточка пользователя — роли, объявления, заказы, бонусы; блокировка и ручная операция с кирпичами. */
+const BASE = process.env.NEXT_PUBLIC_ADMIN_PATH || "";
+
+/** A-02: карточка пользователя в стиле профиля из приложения; блокировка и ручная операция с кирпичами. */
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>();
   const u = useApi<any>(`/users/${id}/`);
@@ -18,6 +22,8 @@ export default function UserDetail() {
   if (u.loading && !u.data) return <Spinner />;
   if (!u.data) return <ErrorBox error={u.error} />;
   const d = u.data;
+  const st = d.stats;
+  const cover = d.listings.find((l: any) => l.photos?.length)?.photos[0];
 
   const blockToggle = async () => {
     try {
@@ -32,32 +38,64 @@ export default function UserDetail() {
   };
 
   return (
-    <div>
-      <PageHeader title={d.name || "Без имени"} subtitle={`${d.phone}${d.email ? ` · ${d.email}` : ""} · с ${fmtDate(d.date_joined, false)}`} actions={
-        <>
+    <div className="space-y-8 pb-10">
+      <Hero cover={cover} photo={d.photo} name={d.name || "Без имени"}
+        lines={[
+          `${num(st.listings)} ${plural(st.listings, ["публикация", "публикации", "публикаций"])}${d.city ? ` · ${d.city}` : ""}`,
+          `На Кирпичах с ${fmtDay(d.date_joined)}`,
+        ]}
+        tags={<>
+          {d.is_staff ? <Tag tone="ember">{STAFF_ROLE[d.staff_role] || "Сотрудник"}</Tag> : null}
+          {d.roles.map((r: any) => <Tag key={r.type} tone={r.status === "APPROVED" ? "blue" : "neutral"}>{r.name}{r.status === "APPROVED" ? "" : ` · ${(STATUS_LABEL[r.status] || r.status).toLowerCase()}`}</Tag>)}
+          {d.deleted ? <Tag tone="danger">Аккаунт удалён</Tag> : null}
+        </>}
+        actions={<>
           <Button onClick={() => setModal("bonus")}>Дать кирпичи</Button>
           <Button variant={d.is_blocked ? "secondary" : "danger"} onClick={() => { setError(null); setModal("block"); }}>{d.is_blocked ? "Разблокировать" : "Заблокировать"}</Button>
-        </>
-      } />
-      {d.is_blocked ? <div className="mb-4 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger">Заблокирован: {d.blocked_reason}</div> : null}
-      <div className="grid grid-cols-4 gap-4">
-        <Card><div className="text-sm text-graphite">Баланс кирпичей</div><div className="tabular text-2xl font-semibold">{d.balance}</div></Card>
-        <Card><div className="text-sm text-graphite">Город</div><div className="text-2xl font-semibold">{d.city || "—"}</div></Card>
-        <Card><div className="text-sm text-graphite">Роли</div><div className="mt-1 flex flex-wrap gap-1">{d.roles.length ? d.roles.map((r: any) => <Status key={r.type} s={r.status} />) : "—"}</div></Card>
-        <Card><div className="text-sm text-graphite">Организации</div><div className="mt-1 text-sm">{d.memberships.map((m: any) => `${m.organization} (${m.role})`).join(", ") || "—"}</div></Card>
+        </>} />
+
+      {d.is_blocked ? <div className="rounded-[18px] bg-danger-tint px-5 py-4 text-[15px] text-danger">Заблокирован: {d.blocked_reason || "причина не указана"}</div> : null}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat value={num(d.balance)} label={plural(d.balance, ["кирпич", "кирпича", "кирпичей"])} accent={<Image src={`${BASE}/brick.png`} alt="" width={26} height={26} unoptimized />} />
+        <Stat value={num(st.published)} label="на витрине" />
+        <Stat value={num(st.views)} label={plural(st.views, ["просмотр", "просмотра", "просмотров"])} />
+        <Stat value={money(st.paid)} label="оплачено всего" />
       </div>
-      <h2 className="mb-3 mt-8 text-[17px] font-semibold">Объявления</h2>
-      <Table head={["Название", "Цена", "Статус"]} empty={!d.listings.length}>
-        {d.listings.map((l: any) => <tr key={l.id}><Td>{l.title}</Td><Td className="tabular">{money(l.price, l.currency)}</Td><Td><Status s={l.status} /></Td></tr>)}
-      </Table>
-      <h2 className="mb-3 mt-8 text-[17px] font-semibold">Заказы</h2>
-      <Table head={["Заказ", "Сумма", "Статус", "Дата"]} empty={!d.orders.length}>
-        {d.orders.map((o: any) => <tr key={o.id}><Td><Link href={`/finance?q=${o.id}`} className="hover:underline">{o.title}</Link></Td><Td className="tabular">{money(o.amount)}</Td><Td><Status s={o.status} /></Td><Td>{fmtDate(o.created_at)}</Td></tr>)}
-      </Table>
-      <h2 className="mb-3 mt-8 text-[17px] font-semibold">Журнал кирпичей</h2>
-      <Table head={["Операция", "Тип", "Сумма", "Дата"]} empty={!d.ledger.length}>
-        {d.ledger.map((e: any, i: number) => <tr key={i}><Td>{e.title}</Td><Td><Badge>{e.kind}</Badge></Td><Td className={`tabular font-medium ${e.amount > 0 ? "text-success" : ""}`}>{e.amount > 0 ? "+" : ""}{e.amount}</Td><Td>{fmtDate(e.created_at)}</Td></tr>)}
-      </Table>
+
+      <div className="grid items-start gap-x-8 gap-y-9 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-10">
+          <Listings items={d.listings} total={st.listings} />
+          <Reels items={d.reels} />
+        </div>
+        <aside className="min-w-0 space-y-8">
+          <Section title="Контакты">
+            <Group>
+              <Row icon="phone" title={<span className="tabular">{d.phone}</span>} subtitle="Телефон" href={`tel:${d.phone}`} />
+              {d.email ? <Row icon="mail" title={d.email} subtitle="Почта" href={`mailto:${d.email}`} /> : null}
+              {d.memberships.map((m: any) => (
+                <Row key={m.id} icon="briefcase" title={m.organization} subtitle={`${ORG_ROLE[m.role] || m.role}${m.status === "ACTIVE" ? "" : m.status === "INVITED" ? " · приглашён" : " · отключён"}`} href={`/organizations/${m.id}`} />
+              ))}
+            </Group>
+          </Section>
+          <Section title="Заказы" count={st.orders}>
+            {d.orders.length ? (
+              <Expandable items={d.orders} limit={5} wrap={(c) => <Group>{c}</Group>} render={(o: any) => (
+                <Row key={o.id} title={o.title} subtitle={fmtDate(o.created_at)}
+                  value={<><div className="tabular mb-1 font-medium">{money(o.amount)}</div><Status s={o.status} label={ORDER_STATUS[o.status]} /></>} />
+              )} />
+            ) : <Note>Заказов пока нет</Note>}
+          </Section>
+          <Section title="Операции с кирпичами" count={st.ledger}>
+            {d.ledger.length ? (
+              <Expandable items={d.ledger} limit={6} wrap={(c) => <Group>{c}</Group>} render={(e: any) => (
+                <Row key={e.id} title={e.title || LEDGER_KIND[e.kind] || e.kind} subtitle={`${LEDGER_KIND[e.kind] || e.kind} · ${fmtDate(e.created_at)}`}
+                  value={<span className={`tabular font-semibold ${e.amount > 0 ? "text-success" : ""}`}>{e.amount > 0 ? "+" : "−"}{num(Math.abs(e.amount))}</span>} />
+              )} />
+            ) : <Note>Операций пока нет</Note>}
+          </Section>
+        </aside>
+      </div>
 
       <Modal open={modal === "block"} onClose={() => setModal(null)} title={d.is_blocked ? "Разблокировать" : "Заблокировать пользователя"} footer={<Button variant={d.is_blocked ? "primary" : "danger"} onClick={blockToggle} disabled={!d.is_blocked && !reason}>Подтвердить</Button>}>
         <ErrorBox error={error} />

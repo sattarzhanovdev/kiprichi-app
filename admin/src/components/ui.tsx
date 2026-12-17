@@ -88,12 +88,17 @@ const DOT: Record<Tone, string> = {
   neutral: "bg-steel", ember: "bg-ember", success: "bg-success", warning: "bg-warning", danger: "bg-danger", info: "bg-info", dark: "bg-paper",
 };
 
-export function Status({ s }: { s: string }) {
+/** У заказов свои слова: PENDING — это ожидание оплаты, а не проверка. */
+export const ORDER_STATUS: Record<string, string> = {
+  CREATED: "Создан", PENDING: "Ждёт оплаты", PAID: "Оплачен", FAILED: "Не прошёл", EXPIRED: "Не оплачен", REFUNDED: "Возврат",
+};
+
+export function Status({ s, label }: { s: string; label?: string }) {
   const tone = STATUS_TONE[s] || "neutral";
   return (
     <Badge tone={tone}>
       <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${DOT[tone]}`} />
-      {STATUS_LABEL[s] || s}
+      {label || STATUS_LABEL[s] || s}
     </Badge>
   );
 }

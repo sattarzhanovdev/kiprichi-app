@@ -74,6 +74,16 @@ def listing_row(l, request):
             "favorites": l.favorites_count, "published_at": l.published_at, "created_at": l.created_at}
 
 
+def listing_card(l, request):
+    """Крупная карточка, как в приложении: до пяти фото для листания, этаж и обращения."""
+    photos = [m.get("preview") or m.get("url") or m.get("thumb") for m in (l.public_media or []) if m.get("kind", "photo") == "photo"]
+    photos = [u if u.startswith("http") else abs_url(request, u) for u in photos if u]
+    return {**listing_row(l, request), "photos": photos[:5], "photos_total": len(photos), "floor": l.floor, "floors_total": l.floors_total}
+
+
+CARD_RELATED = ("author", "category", "district", "organization")
+
+
 class AllListings(StaffView):
     staff_perm = "moderation"
 
@@ -121,6 +131,7 @@ class ListingDetail(StaffView):
         d = listing_admin_dict(l, request)
         complaints = Complaint.objects.filter(listing=l).select_related("reason", "author", "handled_by").order_by("-created_at")
         history = AuditEvent.objects.filter(entity_type="Listing", entity_id=str(l.id)).select_related("actor").order_by("-created_at")[:30]
+        d["author"]["photo"] = abs_url(request, l.author.avatar.url) if l.author.avatar else None
         d.update({
             "attributes_list": attributes_ru(l),
             "category_name": tr(l.category.names) if l.category else "—",
@@ -239,6 +250,7 @@ class OrganizationDetail(StaffView):
             "actual_address": o.actual_address, "verification_status": o.verification_status, "created_at": o.created_at,
             "logo": abs_url(request, o.logo.url) if o.logo else None,
             "members": [{"id": m.account_id, "name": m.account.name or m.account.phone, "phone": m.account.phone,
+                         "photo": abs_url(request, m.account.avatar.url) if m.account.avatar else None,
                          "role": {"OWNER": "Владелец", "MANAGER": "Руководитель", "REALTOR": "Риелтор",
                                   "ASSISTANT": "Ассистент", "OBSERVER": "Наблюдатель"}.get(m.org_role, m.org_role),
                          "status": m.status, "joined_at": m.joined_at}
@@ -248,7 +260,7 @@ class OrganizationDetail(StaffView):
                       "views": listings.aggregate(s=Sum("views_count"))["s"] or 0, "leads": leads.count(),
                       "won": leads.filter(stage="WON").count(),
                       "revenue": float(leads.filter(stage="WON").aggregate(s=Sum("deal_amount"))["s"] or 0)},
-            "listings": [listing_row(l, request) for l in listings.select_related("author", "category", "district", "organization").order_by("-created_at")[:50]],
+            "listings": [listing_card(l, request) for l in listings.select_related(*CARD_RELATED).order_by("-created_at")[:50]],
             "leads": [lead_row(x) for x in leads.select_related("contact", "workspace__organization", "responsible", "listing").order_by("-created_at")[:20]],
         })
 

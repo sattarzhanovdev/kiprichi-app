@@ -136,6 +136,9 @@ class Dashboard(StaffView):
 
 
 # ---------------- A-02 Пользователи ----------------
+ROLE_NAME = {"REALTOR": "Риелтор", "AGENCY": "Агентство", "COMPANY": "Компания", "DEVELOPER": "Застройщик"}
+
+
 def user_dict(a, request=None):
     return {"id": a.id, "phone": a.phone, "name": a.name, "email": a.email, "city": a.city.name_ru if a.city else None,
             "is_blocked": a.is_blocked, "blocked_reason": a.blocked_reason, "is_staff": a.is_staff,
@@ -169,14 +172,31 @@ class UserDetail(StaffView):
         a = Account.objects.filter(pk=pk).first()
         if not a:
             raise ApiError("not_found", "Не найден", 404)
+        from .catalog import CARD_RELATED, listing_card
+
+        now = timezone.now()
+        listings = Listing.objects.filter(author=a)
+        orders = Order.objects.filter(account=a)
+        ledger = LedgerEntry.objects.filter(account=a)
         data = user_dict(a)
-        data["listings"] = [{"id": l.id, "title": l.title, "status": l.status, "price": l.price, "currency": l.currency}
-                            for l in Listing.objects.filter(author=a)[:50]]
-        data["orders"] = [{"id": o.id, "title": o.title, "amount": o.amount, "status": o.status, "created_at": o.created_at}
-                          for o in Order.objects.filter(account=a)[:50]]
-        data["ledger"] = [{"amount": e.amount, "kind": e.kind, "title": e.title, "created_at": e.created_at}
-                          for e in LedgerEntry.objects.filter(account=a).order_by("-created_at")[:50]]
-        data["memberships"] = [{"organization": m.organization.name, "role": m.org_role, "status": m.status}
+        data["photo"] = abs_url(request, a.avatar.url) if a.avatar else None
+        data["roles"] = [{"type": r.type, "name": ROLE_NAME.get(r.type, r.type), "status": r.status} for r in a.role_profiles.all()]
+        data["stats"] = {
+            "listings": listings.count(), "published": listings.filter(status="PUBLISHED").count(),
+            "views": listings.aggregate(s=Sum("views_count"))["s"] or 0,
+            "orders": orders.count(), "paid": orders.filter(status="PAID").aggregate(s=Sum("amount"))["s"] or 0,
+            "ledger": ledger.count(),
+        }
+        data["listings"] = [listing_card(l, request) for l in listings.select_related(*CARD_RELATED).order_by("-created_at")[:50]]
+        data["reels"] = [reel_admin_dict(r, request) for r in Reel.objects.filter(author=a).exclude(status="DELETED")
+                         .select_related("media", "author", "listing").order_by("-created_at")[:12]]
+        # Неоплаченный заказ с вышедшим сроком показываем истёкшим: статус в базе меняется, только когда его откроют в приложении.
+        data["orders"] = [{"id": o.id, "title": o.title, "amount": o.amount, "created_at": o.created_at,
+                           "status": "EXPIRED" if o.status == "PENDING" and o.expires_at and o.expires_at < now else o.status}
+                          for o in orders.order_by("-created_at")[:50]]
+        data["ledger"] = [{"id": e.id, "amount": e.amount, "kind": e.kind, "title": e.title, "created_at": e.created_at}
+                          for e in ledger.order_by("-created_at")[:50]]
+        data["memberships"] = [{"id": m.organization_id, "organization": m.organization.name, "role": m.org_role, "status": m.status}
                                for m in a.memberships.select_related("organization")]
         audit("pd.view_account", a, request.user, request=request)
         return Response(data)
