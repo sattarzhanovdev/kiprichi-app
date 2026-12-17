@@ -87,7 +87,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-[#1d2330] text-[#c5cad5]">
           <div className="flex h-14 items-center gap-2.5 border-b border-white/5 px-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brick.png" alt="Кирпичи" width={32} height={32} className="h-8 w-8 shrink-0 object-contain" />
+          <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/brick.png`} alt="Кирпичи" width={32} height={32} className="h-8 w-8 shrink-0 object-contain" />
             <div className="leading-tight"><div className="text-[15px] font-semibold text-white">Кирпичи</div><div className="text-[10px] uppercase tracking-wider text-[#7d8597]">Кабинет</div></div>
           </div>
           <nav className="kp-scroll flex-1 overflow-y-auto px-2.5 pb-4">

@@ -85,7 +85,8 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-[#f0f2f5] p-6">
       <div className="w-full max-w-[400px] rounded-2xl bg-white p-8 shadow-[0_8px_30px_rgba(16,24,40,0.08)]">
         <div className="mb-6 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-ember text-base font-bold text-white">К</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/brick.png`} alt="Кирпичи" width={40} height={40} className="h-10 w-10 object-contain" />
           <div className="leading-tight"><div className="text-[16px] font-semibold">Кирпичи</div><div className="text-[11px] uppercase tracking-wider text-pewter">Кабинет риелтора</div></div>
         </div>
 
