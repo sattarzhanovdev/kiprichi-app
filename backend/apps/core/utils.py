@@ -66,7 +66,7 @@ def notify(account, type, title, body="", deep_link="", cabinet="b2c"):
     n = Notification.objects.create(account=account, type=type, title=title, body=body,
                                     deep_link=deep_link, cabinet=cabinet)
     push_settings = (account.settings or {}).get("push", {})
-    if push_settings.get(type.split("_")[0], True):
+    if push_settings.get("all", True) and push_settings.get(type.split("_")[0], True):
         send_push(account, title, body, {"deep_link": deep_link, "cabinet": cabinet})
     return n
 

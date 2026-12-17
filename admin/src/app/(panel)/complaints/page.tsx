@@ -22,10 +22,10 @@ export default function Complaints() {
     }
   };
   const targetLink = (t: any) => (t.type === "listing" ? `/listings/${t.id}` : t.type === "reel" ? "/reels" : t.account_id ? `/users/${t.account_id}` : "#");
-  const TYPE: Record<string, string> = { listing: "Объявление", reel: "Reels", profile: "Профиль специалиста" };
+  const TYPE: Record<string, string> = { listing: "Объявление", reel: "Reels", profile: "Профиль специалиста", comment: "Комментарий" };
   return (
     <div>
-      <PageHeader title="Жалобы" subtitle="На объявления, Reels и профили специалистов" />
+      <PageHeader title="Жалобы" subtitle="На объявления, Reels, комментарии и профили специалистов" />
       <Tabs value={status} onChange={setStatus} items={[{ key: "NEW,IN_PROGRESS,APPEAL", label: "Открытые" }, { key: "CONFIRMED", label: "Подтверждённые" }, { key: "DISMISSED,RESTORED", label: "Закрытые" }]} />
       {list.loading && !list.items.length ? <Spinner /> : (
         <Table head={["Объект", "Причина", "Автор жалобы", "Статус", "Решение", ""]} empty={!list.items.length}>

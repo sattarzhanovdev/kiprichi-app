@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { get } from '@/api/client';
 import { ChatBadge, useChatUnread } from '@/components/ChatNotifications';
 import { mock, MockButton } from '@/components/Mockup';
-import { ComplexCarousel, DealsCard, EditorialCard, FeatureRow, ListingGrid } from '@/components/HomeSections';
+import { BoardCard, ComplexCarousel, DealsCard, EditorialCard, FeatureRow, ListingGrid } from '@/components/HomeSections';
 import { Avatar, ErrorState, Skeleton, T, tabular } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { money, num } from '@/lib/format';
@@ -160,7 +160,7 @@ export default function Home() {
 
         {(() => {
           // Порядок как в примере (Figma «Корректировки»): новые предложения → видеообзоры (без изменений) →
-          // карточка дня → новостройки → максимальная скидка → личный риелтор → задания.
+          // карточка дня → новостройки → воскресная доска → максимальная скидка → личный риелтор → задания.
           const blocks: any[] = home.data?.blocks || [];
           const by = (type: string, code?: string) => blocks.find((b) => b.type === type && (!code || b.code === code));
           const fresh = by('listings');
@@ -217,6 +217,10 @@ export default function Home() {
               <BlockTitle title={complexes.title} action="Все" onAction={() => go({ category: 'new_building' })} />
               <ComplexCarousel items={complexes.items} />
             </View> : null}
+
+            <View style={st.section}>
+              <BoardCard onPress={() => go({ deal: undefined, published_since: '7', sort: 'new' })} />
+            </View>
 
             {deals?.items?.length ? <View style={st.section}>
               <DealsCard kicker={deals.kicker} title={deals.title} items={deals.items} />

@@ -6,6 +6,7 @@ import { Circle as YaCircle, Marker as YaMarker, Yamap, YamapInstance, type Yama
 
 import { API_URL } from '@/api/client';
 
+import { colors } from '@/theme/tokens';
 import { T } from './ui';
 
 export { Circle };
@@ -23,9 +24,9 @@ const html = `<!doctype html><html><head>
 <style>
 html,body,#map{height:100%;margin:0;background:#e9e3db}
 .leaflet-marker-icon{width:max-content!important;height:auto!important;transform-origin:center}
-.pin{display:block;transform:translate(-50%,-50%);padding:4px 8px;border:1px solid #e98936;
+.pin{display:block;transform:translate(-50%,-50%);padding:4px 8px;border:1px solid ${colors.ember};
 border-radius:12px;background:white;font:600 12px system-ui;color:#15191e;white-space:nowrap}
-.pin.active,.pin.dot{background:#e98936;color:white}
+.pin.active,.pin.dot{background:${colors.ember};color:white}
 .pin.dot{width:12px;height:12px;padding:0;border:2px solid white;border-radius:50%}
 </style></head><body><div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
@@ -48,7 +49,7 @@ if (!window.L) {
     features.forEach((entry, index) => {
       const point = [entry.latitude, entry.longitude];
       if (entry.radius !== undefined) {
-        L.circle(point, {radius:entry.radius, color:'#e98936', fillOpacity:0.25, interactive:false}).addTo(overlays);
+        L.circle(point, {radius:entry.radius, color:'${colors.ember}', fillOpacity:0.25, interactive:false}).addTo(overlays);
         return;
       }
       const element = document.createElement('span');
@@ -223,7 +224,7 @@ const YandexMap = forwardRef<MapHandle, MapProps>(function YandexMap(props, ref)
         onMapLongPress={(e) => props.onLongPress?.(pointEvent(e.nativeEvent.lat, e.nativeEvent.lon) as Parameters<NonNullable<MapViewProps['onLongPress']>>[0])}>
         {circles.map((c, i) => (
           <YaCircle key={`c${i}`} center={{ lat: c.center.latitude, lon: c.center.longitude }} radius={c.radius}
-            strokeColor={c.strokeColor ?? '#E98936'} fillColor={c.fillColor ?? '#E9893640'} strokeWidth={c.strokeWidth ?? 2} />
+            strokeColor={c.strokeColor ?? colors.ember} fillColor={c.fillColor ?? colors.emberGlow} strokeWidth={c.strokeWidth ?? 2} />
         ))}
         {markers.map((m, i) => (
           <YaMarker key={`m${i}:${m.coordinate.latitude}:${m.coordinate.longitude}:${m.mapActive ? 1 : 0}`}

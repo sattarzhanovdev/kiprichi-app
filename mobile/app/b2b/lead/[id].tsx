@@ -95,6 +95,11 @@ export default function Lead() {
         {l.contact.request?.budget_max ? <KV label="Запрос клиента" value={`${l.contact.request.rooms || ''}-комн. до ${l.contact.request.budget_max} $`} /> : null}
       </Panel>
 
+      {l.comment ? <>
+        <BlockTitle title="Требования клиента" />
+        <Panel style={{ padding: 14 }}><T v="bodySm" color={colors.ink}>{l.comment}</T></Panel>
+      </> : null}
+
       {l.listing_card ? (
         <>
           <BlockTitle title="Объект" />

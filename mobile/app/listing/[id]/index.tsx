@@ -17,6 +17,7 @@ import { Avatar, Button, Divider, EmptyState, ErrorState, KV, Loader, T, tabular
 import { track } from '@/lib/analytics';
 import { date, money, num, params } from '@/lib/format';
 import { useFavorite } from '@/lib/hooks';
+import { CommentsBlock } from '@/components/Comments';
 import { ComplaintSheet, ContactSheet } from '@/components/ListingSheets';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
@@ -150,7 +151,7 @@ export default function ListingScreen() {
                 <MapView pointerEvents="none" style={StyleSheet.absoluteFill} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}
                   initialRegion={{ latitude: l.lat, longitude: l.lng, latitudeDelta: 0.01, longitudeDelta: 0.01 }}>
                   {l.location_approximate ? (
-                    <Circle center={{ latitude: l.lat, longitude: l.lng }} radius={110} strokeWidth={2} strokeColor={mock.accent} fillColor="#E9893640" />
+                    <Circle center={{ latitude: l.lat, longitude: l.lng }} radius={110} strokeWidth={2} strokeColor={mock.accent} fillColor={colors.emberGlow} />
                   ) : <Marker coordinate={{ latitude: l.lat, longitude: l.lng }} pinColor={mock.accent} />}
                 </MapView>
                 <T v="bodySm" weight={600} color={colors.ink} style={st.mapAddress}>
@@ -245,6 +246,8 @@ export default function ListingScreen() {
               )) : null}
             </Pressable>
           ) : null}
+
+          <CommentsBlock target={{ kind: 'listing', id: l.id }} />
 
           {/* Похожие */}
           {similar.data?.length ? (

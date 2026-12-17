@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -147,10 +147,48 @@ def me_settings(request):
         if "push" in request.data:
             user.settings = {**(user.settings or {}), "push": {**(user.settings or {}).get("push", {}),
                                                               **request.data["push"]}}
+        if "whatsapp_access" in request.data:
+            user.settings = {**(user.settings or {}), "whatsapp_access": bool(request.data["whatsapp_access"])}
         user.save()
     return Response({"language": user.language, "city": user.city_id, "display_currency": user.display_currency,
-                     "push": {"lead": True, "listing": True, "price": True, "bonus": True, "role": True,
+                     "whatsapp_access": (user.settings or {}).get("whatsapp_access", True),
+                     "push": {"all": True, "chat": True, "comment": True, "lead": True, "listing": True, "price": True, "bonus": True, "role": True,
                               "payment": True, **(user.settings or {}).get("push", {})}})
+
+
+def _phone_is_free(phone, user):
+    if phone == user.phone:
+        raise ApiError("validation_error", "Это ваш текущий номер", 400)
+    if Account.objects.filter(phone=phone).exists():
+        raise ApiError("phone_taken", "Этот номер уже привязан к другому аккаунту", 409)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticatedActive])
+def me_phone_request(request):
+    """Смена номера, шаг 1: код на новый номер."""
+    phone = services.normalize_phone(request.data.get("phone", ""))
+    _phone_is_free(phone, request.user)
+    return Response(services.request_otp(phone, client_ip(request), request.headers.get("X-Device-Id", ""),
+                                         purpose="change_phone"))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticatedActive])
+def me_phone_confirm(request):
+    """Смена номера, шаг 2: подтверждение кодом. Данные аккаунта остаются прежними, меняется только номер входа."""
+    user = request.user
+    phone = services.check_otp(request.data.get("phone", ""), str(request.data.get("code", "")), purpose="change_phone")
+    _phone_is_free(phone, user)
+    before = user.phone
+    user.phone = phone
+    try:
+        with transaction.atomic():
+            user.save(update_fields=["phone"])
+    except IntegrityError:
+        raise ApiError("phone_taken", "Этот номер уже привязан к другому аккаунту", 409)
+    audit("account.phone_change", user, user, {"phone": before}, {"phone": phone}, request=request)
+    return Response(MeSerializer(user, context={"request": request}).data)
 
 
 @api_view(["GET", "POST", "DELETE"])

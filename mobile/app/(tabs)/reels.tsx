@@ -4,14 +4,15 @@ import { Image } from 'expo-image';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoPlayer, VideoView } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bookmark, Flag, Heart, Play, Share as ShareIcon, Volume2, VolumeX } from 'lucide-react-native';
+import { Bookmark, Ellipsis, Flag, Heart, MessageCircle, Play, Send, Volume2, VolumeX } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, FlatList, GestureResponderEvent, Platform, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { del, get, post } from '@/api/client';
+import { CommentsSheet } from '@/components/Comments';
 import { ComplaintSheet } from '@/components/ListingSheets';
-import { Avatar, Button, Loader, T, tabular, toast } from '@/components/ui';
+import { Avatar, Button, ListRow, Loader, Sheet, T, tabular, toast } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { money } from '@/lib/format';
 import { useFavorite } from '@/lib/hooks';
@@ -112,6 +113,9 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
   const { requireAuth } = useSession();
   const fav = useFavorite(reel.listing?.id || '', reel.is_saved);
   const [complaint, setComplaint] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [comments, setComments] = useState<number>(reel.comments_count || 0);
   const [liked, setLiked] = useState<boolean>(!!reel.is_liked);
   const [likes, setLikes] = useState<number>(reel.likes || 0);
   const [pop] = useState(() => new Animated.Value(1));
@@ -211,6 +215,13 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
     }
   }, 'Войдите, чтобы связаться с автором');
 
+  const share = () => Share.share({ message: `${reel.caption}\nhttps://kirpichi.kg/reels/${reel.id}` });
+  // Жалоба открывается после закрытия меню: iOS не показывает две шторки одновременно.
+  const report = () => {
+    setMoreOpen(false);
+    setTimeout(() => requireAuth(() => setComplaint(true)), 350);
+  };
+
   const toCard = () => {
     event('to_card');
     track('reels_to_card', reel.id);
@@ -246,28 +257,32 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
           <Heart size={56} color={colors.paper} fill={colors.ember} strokeWidth={1.2} />
         </Animated.View>
       ) : null}
-      <View style={[st.side, { bottom: 140 }]}>
-        {reel.kind === 'video' ? <Pressable onPress={onToggleMute} style={st.sideBtn}
-          accessibilityRole="button" accessibilityLabel={muted ? 'Включить звук' : 'Выключить звук'}>
-          <VolumeIcon color={colors.paper} size={26} strokeWidth={1.75} />
-        </Pressable> : null}
+      {reel.kind === 'video' ? <Pressable onPress={onToggleMute} hitSlop={8} style={[st.volume, { top: insets.top + 2 }]}
+        accessibilityRole="button" accessibilityLabel={muted ? 'Включить звук' : 'Выключить звук'}>
+        <VolumeIcon color={colors.paper} size={24} strokeWidth={1.75} />
+      </Pressable> : null}
+      {/* Колонка действий по макету: лайк, комментарии, сохранить, отправить, ещё */}
+      <View style={[st.side, { bottom: 32 }]}>
         <Pressable onPress={() => toggleLike()} style={st.sideBtn} accessibilityRole="button" accessibilityLabel={liked ? 'Убрать лайк с ролика' : 'Лайкнуть ролик'}>
           <Animated.View style={{ transform: [{ scale: pop }] }}>
-            <Heart color={liked ? colors.ember : colors.paper} fill={liked ? colors.ember : 'transparent'} size={32} strokeWidth={1.75} />
+            <Heart color={liked ? colors.ember : colors.paper} fill={liked ? colors.ember : 'transparent'} size={30} strokeWidth={1.75} />
           </Animated.View>
           <T v="caption" weight={600} color={colors.paper} style={st.shadowText}>{likes}</T>
         </Pressable>
+        <Pressable onPress={() => setCommentsOpen(true)} style={st.sideBtn} accessibilityRole="button" accessibilityLabel={`Комментарии: ${comments}`}>
+          <MessageCircle color={colors.paper} size={29} strokeWidth={1.75} />
+          <T v="caption" weight={600} color={colors.paper} style={st.shadowText}>{comments}</T>
+        </Pressable>
         {reel.listing ? (
           <Pressable onPress={fav.toggle} style={st.sideBtn} accessibilityRole="button" accessibilityLabel={fav.active ? 'Убрать объект из избранного' : 'Сохранить объект в избранное'}>
-            <Bookmark color={colors.paper} fill={fav.active ? colors.paper : 'transparent'} size={28} strokeWidth={1.75} />
-            <T v="caption" weight={600} color={colors.paper} style={st.shadowText}>{fav.active ? 'В избранном' : 'Сохранить'}</T>
+            <Bookmark color={colors.paper} fill={fav.active ? colors.paper : 'transparent'} size={27} strokeWidth={1.75} />
           </Pressable>
         ) : null}
-        <Pressable onPress={() => Share.share({ message: `${reel.caption}\nhttps://kirpichi.kg/reels/${reel.id}` })} style={st.sideBtn} accessibilityLabel="Поделиться">
-          <ShareIcon color={colors.paper} size={28} strokeWidth={1.75} />
+        <Pressable onPress={share} style={st.sideBtn} accessibilityRole="button" accessibilityLabel="Поделиться">
+          <Send color={colors.paper} size={26} strokeWidth={1.75} />
         </Pressable>
-        <Pressable onPress={() => requireAuth(() => setComplaint(true))} style={st.sideBtn} accessibilityLabel="Пожаловаться">
-          <Flag color={colors.paper} size={26} strokeWidth={1.75} />
+        <Pressable onPress={() => setMoreOpen(true)} style={st.sideBtn} accessibilityRole="button" accessibilityLabel="Ещё">
+          <Ellipsis color={colors.paper} size={26} strokeWidth={1.75} />
         </Pressable>
       </View>
       <View style={{ position: 'absolute', left: 16, right: 80, bottom: 24 }}>
@@ -289,6 +304,10 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
         {reel.caption ? <ReelCaption text={reel.caption} expanded={captionExpanded} onToggle={() => setCaptionOpen(!captionExpanded)} /> : null}
         {reel.listing ? <Button title="Подробнее об объекте" small style={{ marginTop: 12, height: 44 }} onPress={toCard} /> : null}
       </View>
+      <CommentsSheet target={{ kind: 'reel', id: reel.id }} visible={commentsOpen} onClose={() => setCommentsOpen(false)} onCount={setComments} />
+      <Sheet visible={moreOpen} onClose={() => setMoreOpen(false)}>
+        <ListRow title="Пожаловаться" danger chevron={false} left={<Flag color={colors.danger} size={22} strokeWidth={1.75} />} onPress={report} />
+      </Sheet>
       <ComplaintSheet visible={complaint} onClose={() => setComplaint(false)} targetType="reel" targetId={reel.id} />
       <View style={{ height: insets.top }} />
     </View>
@@ -366,6 +385,7 @@ const st = StyleSheet.create({
   shadowText: { textShadowColor: colors.overlay, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   captionMeasure: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
   side: { position: 'absolute', right: 12, alignItems: 'center', gap: 20 },
+  volume: { position: 'absolute', right: 12, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sideBtn: { alignItems: 'center', gap: 4, width: 64 },
   contact: { marginLeft: 12, height: 30, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
 });

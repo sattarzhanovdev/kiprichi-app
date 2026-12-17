@@ -1,13 +1,13 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Building2, ChevronRight, Layers, Maximize2, TrendingDown } from 'lucide-react-native';
+import { ArrowRight, ArrowUpRight, Building2, ChevronRight, Layers, Map as MapIcon, Maximize2, TrendingDown } from 'lucide-react-native';
 import React from 'react';
 import { Dimensions, FlatList, StyleSheet, View } from 'react-native';
 
 import { mock } from '@/components/Mockup';
 import { Pressable } from '@/components/Pressable';
 import { T, tabular } from '@/components/ui';
-import { money, num } from '@/lib/format';
+import { money, num, plural } from '@/lib/format';
 import { colors } from '@/theme/tokens';
 
 /**
@@ -73,6 +73,8 @@ export function EditorialCard({ kicker, title, subtitle, image, chips, onPress }
   );
 }
 
+const areaRange = ([min, max]: [number, number]) => (Number(min) === Number(max) ? `${num(min)} м²` : `${num(min)}–${num(max)} м²`);
+
 /** Новостройки: широкие карточки с фото и чипами параметров. */
 export function ComplexCarousel({ items }: { items: any[] }) {
   const router = useRouter();
@@ -83,14 +85,40 @@ export function ComplexCarousel({ items }: { items: any[] }) {
         <Pressable style={{ width: WIDE_W * 0.86 }} accessibilityRole="button" onPress={() => router.push(`/complex/${item.id}`)}>
           <Image source={item.cover_url} recyclingKey={item.cover_url} style={s.complexImage} contentFit="cover" />
           <View style={[s.chips, { marginTop: 10 }]}>
-            {item.price_m2_from ? <View style={s.lineChip}><Maximize2 size={12} color={colors.graphite} /><T v="caption">от {num(item.price_m2_from)} $/м²</T></View> : null}
-            {item.district_name ? <View style={s.lineChip}><Building2 size={12} color={colors.graphite} /><T v="caption">{item.district_name}</T></View> : null}
-            {item.deadline ? <View style={s.lineChip}><Layers size={12} color={colors.graphite} /><T v="caption">{item.deadline}</T></View> : null}
+            {item.area_range ? <View style={s.lineChip}><Maximize2 size={12} color={colors.graphite} /><T v="caption">{areaRange(item.area_range)}</T></View>
+              : item.price_m2_from > 0 ? <View style={s.lineChip}><Maximize2 size={12} color={colors.graphite} /><T v="caption">от {num(item.price_m2_from)} $/м²</T></View> : null}
+            {item.district_name ? <View style={s.lineChip}><MapIcon size={12} color={colors.graphite} /><T v="caption">{item.district_name}</T></View> : null}
+            {item.floors_max ? <View style={s.lineChip}><Building2 size={12} color={colors.graphite} /><T v="caption">{[
+              `${item.floors_max} ${plural(item.floors_max, ['этаж', 'этажа', 'этажей'])}`,
+              item.buildings_count > 1 ? `${item.buildings_count} ${plural(item.buildings_count, ['блок', 'блока', 'блоков'])}` : null,
+            ].filter(Boolean).join(' / ')}</T></View> : item.deadline ? <View style={s.lineChip}><Layers size={12} color={colors.graphite} /><T v="caption">{item.deadline}</T></View> : null}
           </View>
-          <T v="heading" numberOfLines={1} style={{ marginTop: 8 }}>{item.name}</T>
-          {item.developer ? <T v="bodySm" numberOfLines={1}>{typeof item.developer === 'string' ? item.developer : item.developer?.name}</T> : null}
+          <View style={s.complexFoot}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T v="heading" numberOfLines={1}>{item.name}</T>
+              {item.description || item.developer ? <T v="bodySm" numberOfLines={2}>{item.description || `Новые квартиры от ${item.developer}`}</T> : null}
+            </View>
+            <View style={s.arrowCircle}><ArrowUpRight size={16} color={colors.graphite} strokeWidth={1.8} /></View>
+          </View>
         </Pressable>
       )} />
+  );
+}
+
+/** «Воскресная доска»: вход в подборку объявлений за последние семь дней. */
+export function BoardCard({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable style={s.board} accessibilityRole="button" onPress={onPress}>
+      <Image source={require('../../assets/home-features/board.webp')} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} pointerEvents="none" />
+      <T v="title" color={colors.paper}>Воскресная доска</T>
+      <T v="bodySm" color={colors.glass} style={{ marginTop: 2 }}>Горячие варианты{'\n'}за последние семь дней</T>
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <T v="subheading" color={colors.paper}>Перейти</T>
+        <View style={s.boardArrow}><ArrowRight size={12} color={colors.paper} /></View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -149,6 +177,9 @@ const s = StyleSheet.create({
   glassChip: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glass, paddingHorizontal: 10, paddingVertical: 5 },
   lineChip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: mock.line, paddingHorizontal: 10, paddingVertical: 5 },
   complexImage: { width: '100%', aspectRatio: 1.45, borderRadius: 20, backgroundColor: mock.track },
+  complexFoot: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  board: { marginHorizontal: PAD, height: 180, borderRadius: 24, overflow: 'hidden', padding: 18, backgroundColor: colors.carbon },
+  boardArrow: { width: 20, height: 20, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
   deals: { marginHorizontal: PAD, borderRadius: 28, backgroundColor: colors.paper, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 8 },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   dealDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: mock.line },

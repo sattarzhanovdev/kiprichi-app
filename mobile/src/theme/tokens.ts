@@ -1,10 +1,13 @@
 import { Platform, type TextStyle } from 'react-native';
 
+import { accent, accentPressed, accentTint } from './accent';
+
 /** Дизайн-токены «Кирпичи» (ТЗ 6.2–6.3, по DESIGN.md с исправлениями). Магические цвета в экранах запрещены. */
 export const colors = {
-  ember: '#E98936', // единственный акцент (макет): primary-кнопка, активный таб, индикатор вкладки
-  emberPressed: '#D47522',
-  emberTint: '#F8E0CB',
+  ember: accent, // единственный акцент (по умолчанию фирменный оранжевый, меняется в настройках): primary-кнопка, активный таб, индикатор вкладки
+  emberPressed: accentPressed,
+  emberTint: accentTint,
+  emberGlow: `${accent}40`, // заливка примерной области на карте
   abyss: '#000710',
   carbon: '#15191E',
   ink: '#000000',

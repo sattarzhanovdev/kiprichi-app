@@ -263,13 +263,31 @@ class ReelLike(BaseModel):
         unique_together = [("reel", "account")]
 
 
+class Comment(BaseModel):
+    """Публичный комментарий под Reels или объявлением. Заполнено ровно одно из полей reel / listing."""
+    STATUSES = [(s, s) for s in ["PUBLISHED", "HIDDEN"]]
+    MAX_LENGTH = 500
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="comments")
+    reel = models.ForeignKey(Reel, null=True, blank=True, on_delete=models.CASCADE, related_name="comments")
+    listing = models.ForeignKey(Listing, null=True, blank=True, on_delete=models.CASCADE, related_name="comments")
+    text = models.CharField(max_length=MAX_LENGTH)
+    status = models.CharField(max_length=10, choices=STATUSES, default="PUBLISHED", db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.CheckConstraint(
+            name="comment_one_target",
+            condition=models.Q(reel__isnull=False, listing__isnull=True) | models.Q(reel__isnull=True, listing__isnull=False))]
+
+
 class Complaint(BaseModel):
     STATUSES = [(s, s) for s in ["NEW", "IN_PROGRESS", "CONFIRMED", "DISMISSED", "APPEAL", "RESTORED"]]
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="complaints")
-    target_type = models.CharField(max_length=10)  # listing / reel / profile
+    target_type = models.CharField(max_length=10)  # listing / reel / profile / comment
     listing = models.ForeignKey(Listing, null=True, blank=True, on_delete=models.CASCADE)
     reel = models.ForeignKey(Reel, null=True, blank=True, on_delete=models.CASCADE)
     pro = models.ForeignKey(RoleProfile, null=True, blank=True, on_delete=models.CASCADE)
+    content_comment = models.ForeignKey(Comment, null=True, blank=True, on_delete=models.CASCADE, related_name="complaints")
     reason = models.ForeignKey(Dictionary, null=True, on_delete=models.SET_NULL)
     comment = models.TextField(blank=True)
     status = models.CharField(max_length=12, choices=STATUSES, default="NEW", db_index=True)

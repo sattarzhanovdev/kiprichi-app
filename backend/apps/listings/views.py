@@ -19,13 +19,13 @@ from apps.accounts.services import role_label
 from apps.core.models import ConfigKey, ContentBlock, Dictionary, tr
 from apps.core.pagination import CursorPagination
 from apps.core.permissions import B2BAccess, IsAuthenticatedActive, org_perm, require_org_perm
-from apps.core.utils import ApiError, abs_url, audit, idempotent, lang_of, person_photo
+from apps.core.utils import ApiError, abs_url, audit, idempotent, lang_of, notify, person_photo
 
 from . import services
-from .models import (Complaint, Complex, ComplexRequest, ContactEvent, Favorite, Listing, ListingEvent, Media,
+from .models import (Comment, Complaint, Complex, ComplexRequest, ContactEvent, Favorite, Listing, ListingEvent, Media,
                      PriceHistory, Property, PropertyHistory, Reel, SavedSearch, ViewHistory)
-from .serializers import (ComplexSerializer, ListingCardSerializer, ListingDetailSerializer, MediaSerializer,
-                          PropertySerializer, PublicPropertySerializer, ReelSerializer)
+from .serializers import (CommentSerializer, ComplexSerializer, ListingCardSerializer, ListingDetailSerializer, MediaSerializer,
+                          PropertySerializer, PublicPropertySerializer, ReelSerializer, whatsapp_allowed)
 
 
 def fav_ids(request):
@@ -139,6 +139,8 @@ class ContactEventView(APIView):
             raise ApiError("not_authenticated", "Войдите, чтобы передать контакт", 401)
         if user and user.id == listing.author_id:
             raise ApiError("own_listing", "Это ваше объявление", 422)
+        if kind == "whatsapp_click" and not whatsapp_allowed(listing.author):
+            raise ApiError("channel_unavailable", "Автор отключил связь через WhatsApp", 422)
         lead = None
         if consent:
             from apps.crm.services import lead_from_contact_event
@@ -157,7 +159,7 @@ class ContactEventView(APIView):
         text = f"Здравствуйте! Нашёл ваше объявление в Кирпичах: {url}"
         return Response({
             "phone": phone, "lead_created": bool(lead),
-            "whatsapp_url": f"https://wa.me/{phone.lstrip('+')}?text={text}",
+            "whatsapp_url": f"https://wa.me/{phone.lstrip('+')}?text={text}" if whatsapp_allowed(listing.author) else None,
             "telegram_url": f"https://t.me/{p.telegram or (listing.author_pro.telegram if listing.author_pro else '')}".rstrip("/"),
             "share_text": text,
         })
@@ -347,14 +349,70 @@ def complaints(request):
     target_id = request.data.get("target_id")
     reason = Dictionary.objects.filter(kind="complaint_reason", code=request.data.get("reason")).first() or \
         Dictionary.objects.filter(kind="complaint_reason", id=request.data.get("reason") or None).first()
-    if t not in ("listing", "reel", "profile") or not reason:
+    if t not in ("listing", "reel", "profile", "comment") or not reason:
         raise ApiError("validation_error", "Выберите причину жалобы", 400)
-    kw = {"listing": {"listing_id": target_id}, "reel": {"reel_id": target_id}, "profile": {"pro_id": target_id}}[t]
+    kw = {"listing": {"listing_id": target_id}, "reel": {"reel_id": target_id}, "profile": {"pro_id": target_id},
+          "comment": {"content_comment_id": target_id}}[t]
+    if t == "comment" and not Comment.objects.filter(pk=target_id, status="PUBLISHED").exists():
+        raise ApiError("not_found", "Комментарий не найден", 404)
     if Complaint.objects.filter(author=request.user, target_type=t, status__in=["NEW", "IN_PROGRESS"], **kw).exists():
         raise ApiError("conflict", "Вы уже отправили жалобу, она на рассмотрении", 409)
     c = Complaint.objects.create(author=request.user, target_type=t, reason=reason,
                                  comment=request.data.get("comment", "")[:2000], **kw)
     return Response({"id": c.id, "status": c.status}, status=201)
+
+
+# ===================== Комментарии =====================
+COMMENTS_PER_MINUTE = 5
+
+
+class CommentsView(APIView):
+    """Комментарии под Reels и объявлениями: читают все, пишут вошедшие."""
+    kind = None  # reel / listing
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "GET" else [IsAuthenticatedActive()]
+
+    def target(self, pk):
+        obj = {"reel": Reel, "listing": Listing}[self.kind].objects.filter(pk=pk, status="PUBLISHED").first()
+        if not obj:
+            raise ApiError("not_found", "Публикация не найдена", 404)
+        return obj
+
+    def get(self, request, pk):
+        obj = self.target(pk)
+        qs = obj.comments.filter(status="PUBLISHED").select_related("author").order_by("-created_at", "-id")
+        resp = paginate(request, qs, CommentSerializer, {"request": request, "owner_id": obj.author_id})[2]
+        resp.data["count"] = qs.count()
+        return resp
+
+    def post(self, request, pk):
+        obj = self.target(pk)
+        text = str(request.data.get("text") or "").strip()
+        if not text:
+            raise ApiError("validation_error", "Напишите комментарий", 400)
+        if len(text) > Comment.MAX_LENGTH:
+            raise ApiError("validation_error", f"Не больше {Comment.MAX_LENGTH} символов", 400)
+        recent = Comment.objects.filter(author=request.user, created_at__gte=timezone.now() - timedelta(minutes=1))
+        if recent.count() >= COMMENTS_PER_MINUTE:
+            raise ApiError("too_many_comments", "Слишком много комментариев подряд. Подождите минуту", 429)
+        comment = Comment.objects.create(author=request.user, text=text, **{self.kind: obj})
+        if obj.author_id != request.user.id:
+            link = f"/reels?start={obj.id}" if self.kind == "reel" else f"/listing/{obj.id}"
+            notify(obj.author, "comment_new", "Новый комментарий", text[:120], link)
+        return Response(CommentSerializer(comment, context={"request": request, "owner_id": obj.author_id}).data, status=201)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticatedActive])
+def comment_delete(request, pk):
+    """Удалить может автор комментария или автор публикации."""
+    comment = Comment.objects.filter(pk=pk).select_related("reel", "listing").first()
+    owner_id = (comment.reel or comment.listing).author_id if comment else None
+    if not comment or request.user.id not in (comment.author_id, owner_id):
+        raise ApiError("not_found", "Комментарий не найден", 404)
+    comment.delete()
+    return Response(status=204)
 
 
 # ===================== Избранное, поиски, история =====================

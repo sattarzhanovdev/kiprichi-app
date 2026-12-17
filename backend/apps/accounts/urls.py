@@ -9,6 +9,8 @@ urlpatterns = [
     path("auth/logout/", views.logout),
     path("me/", views.MeView.as_view()),
     path("me/settings/", views.me_settings),
+    path("me/phone/request/", views.me_phone_request),
+    path("me/phone/confirm/", views.me_phone_confirm),
     path("me/consents/", views.me_consents),
     path("me/devices/", views.me_devices),
     path("me/cabinets/", views.me_cabinets),

@@ -22,7 +22,7 @@ from apps.core.models import (AttributeDefinition, AttributeOption, AuditEvent, 
 from apps.core.pagination import CursorPagination
 from apps.core.permissions import STAFF_PERMS, StaffPermission, staff_can
 from apps.core.utils import ApiError, abs_url, audit, client_ip, notify
-from apps.listings.models import Complaint, Listing, Reel
+from apps.listings.models import Comment, Complaint, Listing, Reel
 from apps.listings.services import approve_listing, reject_listing
 from apps.rewards.models import LedgerEntry, Quest, QuestProgress, Referral, RewardItem
 from apps.rewards.services import get_balance, post_entry, reverse_entry, review_quest
@@ -379,10 +379,14 @@ def complaint_dict(c, request):
                   "cover": abs_url(request, c.reel.media.poster.url) if c.reel.media.poster else None}
     elif c.pro_id:
         target = {"type": "profile", "id": c.pro_id, "title": c.pro.full_name, "status": c.pro.status, "account_id": c.pro.account_id}
+    elif c.content_comment_id:
+        cm = c.content_comment
+        target = {"type": "comment", "id": cm.id, "title": cm.text, "status": cm.status, "account_id": cm.author_id}
     return {"id": c.id, "status": c.status, "reason": tr(c.reason.names) if c.reason else None, "comment": c.comment,
             "author": {"name": c.author.name, "phone": c.author.phone}, "target": target, "decision": c.decision,
             "handled_by": c.handled_by.name if c.handled_by else None, "created_at": c.created_at,
-            "same_target": Complaint.objects.filter(listing_id=c.listing_id, reel_id=c.reel_id, pro_id=c.pro_id).count()}
+            "same_target": Complaint.objects.filter(listing_id=c.listing_id, reel_id=c.reel_id, pro_id=c.pro_id,
+                                                     content_comment_id=c.content_comment_id).count()}
 
 
 class Complaints(StaffView):
@@ -391,7 +395,7 @@ class Complaints(StaffView):
     def get(self, request):
         st = request.query_params.get("status", "NEW,IN_PROGRESS,APPEAL")
         qs = Complaint.objects.filter(status__in=st.split(",")).select_related("reason", "author", "listing", "reel",
-                                                                               "pro", "handled_by")
+                                                                               "pro", "handled_by", "content_comment")
         return page(request, qs.order_by("created_at"), lambda c: complaint_dict(c, request))
 
 
@@ -415,6 +419,8 @@ class ComplaintAction(StaffView):
                        f"/my-listings/{c.listing.property_id}")
             if c.reel_id:
                 Reel.objects.filter(pk=c.reel_id).exclude(status="DELETED").update(status="HIDDEN")
+            if c.content_comment_id:
+                Comment.objects.filter(pk=c.content_comment_id).update(status="HIDDEN")
         elif act == "dismiss":
             c.status = "DISMISSED"
         elif act == "restore":
@@ -424,6 +430,8 @@ class ComplaintAction(StaffView):
                 c.listing.save(update_fields=["status"])
             if c.reel_id:
                 Reel.objects.filter(pk=c.reel_id, status="HIDDEN").update(status="PUBLISHED")
+            if c.content_comment_id:
+                Comment.objects.filter(pk=c.content_comment_id).update(status="PUBLISHED")
         else:
             raise ApiError("not_found", "Неизвестное действие", 404)
         c.decision, c.handled_by, c.handled_at = decision, request.user, timezone.now()

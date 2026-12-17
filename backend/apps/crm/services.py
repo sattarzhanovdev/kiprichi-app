@@ -138,6 +138,10 @@ def choose_pro(req, pro, actor):
               f"{'до ' + str(p.get('budget_max')) + ' $' if p.get('budget_max') else ''}".strip()
     lead, _ = create_lead(ws, contact, "REALTOR_REQUEST", responsible=pro.account, consent=consent, actor=actor,
                           summary=summary)
+    if req.comment:
+        # «Напишите ваши требования»: текст клиента должен дойти до выбранного специалиста.
+        lead.comment = req.comment
+        lead.save(update_fields=["comment"])
     req.chosen_pro, req.lead, req.consent, req.status = pro, lead, consent, "CHOSEN"
     req.save()
     Conversation.objects.update_or_create(

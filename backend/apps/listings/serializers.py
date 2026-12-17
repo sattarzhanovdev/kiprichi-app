@@ -6,7 +6,7 @@ from apps.accounts.services import role_label
 from apps.core.models import AttributeDefinition, tr
 from apps.core.utils import abs_url, lang_of, person_photo
 
-from .models import Complex, Layout, Listing, Media, Property, Reel
+from .models import Comment, Complex, Layout, Listing, Media, Property, Reel
 from .services import usd_rate
 
 
@@ -59,6 +59,11 @@ def author_block(listing, request):
             "rating": float(pro.rating) if pro else None,
             "reviews_count": pro.reviews_count if pro else 0,
             "since": (pro.account.date_joined if pro else listing.author.date_joined).date()}
+
+
+def whatsapp_allowed(account):
+    """Настройка «Доступ к WhatsApp»: владелец может скрыть WhatsApp у всех своих объявлений."""
+    return bool((account.settings or {}).get("whatsapp_access", True))
 
 
 class ListingCardSerializer(serializers.ModelSerializer):
@@ -122,11 +127,13 @@ class ListingDetailSerializer(ListingCardSerializer):
     has_report = serializers.SerializerMethodField()
     bargain = serializers.SerializerMethodField()
     location_approximate = serializers.SerializerMethodField()
+    comments_count = serializers.SerializerMethodField()
 
     class Meta(ListingCardSerializer.Meta):
         fields = ListingCardSerializer.Meta.fields + [
             "media", "description", "characteristics", "key_params", "author", "complex", "city_name", "channels",
-            "views_count", "updated_at", "is_own", "has_report", "bargain", "property_id", "location_approximate"]
+            "views_count", "updated_at", "is_own", "has_report", "bargain", "property_id", "location_approximate",
+            "comments_count"]
 
     def get_media(self, obj):
         req = _req(self.context)
@@ -200,7 +207,13 @@ class ListingDetailSerializer(ListingCardSerializer):
         return obj.city.name(lang_of(_req(self.context))) if obj.city else None
 
     def get_channels(self, obj):
-        return obj.channels or ["call"]
+        channels = obj.channels or ["call"]
+        if not whatsapp_allowed(obj.author):
+            channels = [c for c in channels if c != "whatsapp"]
+        return channels
+
+    def get_comments_count(self, obj):
+        return obj.comments.filter(status="PUBLISHED").count()
 
     def get_is_own(self, obj):
         req = _req(self.context)
@@ -288,11 +301,15 @@ class ComplexSerializer(serializers.ModelSerializer):
     developer = serializers.CharField(source="organization.name", default=None, read_only=True)
     layouts = serializers.SerializerMethodField()
     listings_count = serializers.SerializerMethodField()
+    area_range = serializers.SerializerMethodField()
+    floors_max = serializers.SerializerMethodField()
+    buildings_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Complex
         fields = ["id", "name", "address", "district_name", "lat", "lng", "klass", "description", "infrastructure",
-                  "cover_url", "deadline", "price_m2_from", "developer", "layouts", "listings_count", "status"]
+                  "cover_url", "deadline", "price_m2_from", "developer", "layouts", "listings_count", "status",
+                  "area_range", "floors_max", "buildings_count"]
 
     def get_cover_url(self, obj):
         return abs_url(_req(self.context), obj.cover.url) if obj.cover else None
@@ -305,6 +322,16 @@ class ComplexSerializer(serializers.ModelSerializer):
                  "area_kitchen": l.area_kitchen, "finishing": l.finishing, "price_from": l.price_from,
                  "units_free": l.units_free, "scheme_url": abs_url(req, l.scheme.url) if l.scheme else None}
                 for l in obj.layouts.all()]
+
+    def get_area_range(self, obj):
+        areas = [l.area_total for l in obj.layouts.all() if l.area_total]
+        return [min(areas), max(areas)] if areas else None
+
+    def get_floors_max(self, obj):
+        return max((b.floors for b in obj.buildings.all()), default=None)
+
+    def get_buildings_count(self, obj):
+        return len(obj.buildings.all())
 
     def get_listings_count(self, obj):
         return obj.listings.filter(status="PUBLISHED").count()
@@ -319,11 +346,13 @@ class ReelSerializer(serializers.ModelSerializer):
     listing = serializers.SerializerMethodField()
     is_saved = serializers.SerializerMethodField()
     is_liked = serializers.SerializerMethodField()
+    comments_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Reel
         fields = ["id", "caption", "kind", "video_url", "poster_url", "author", "listing", "views", "saves",
-                  "likes", "is_liked", "status", "rejection_comment", "created_at", "is_saved", "duration"]
+                  "likes", "is_liked", "status", "rejection_comment", "created_at", "is_saved", "duration",
+                  "comments_count"]
 
     def get_video_url(self, obj):
         m = obj.media
@@ -350,6 +379,9 @@ class ReelSerializer(serializers.ModelSerializer):
         return {"id": str(l.id), "title": l.title, "price": l.price, "currency": l.currency,
                 "address": l.snapshot.get("address", "")}
 
+    def get_comments_count(self, obj):
+        return obj.comments.filter(status="PUBLISHED").count()
+
     def get_is_liked(self, obj):
         liked = self.context.get("liked_reels")
         return bool(liked is not None and str(obj.id) in liked)
@@ -357,3 +389,29 @@ class ReelSerializer(serializers.ModelSerializer):
     def get_is_saved(self, obj):
         favs = self.context.get("fav_ids")
         return bool(obj.listing_id and favs is not None and str(obj.listing_id) in favs)
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    """Публичный вид комментария: имя и фото автора, без телефона."""
+    author = serializers.SerializerMethodField()
+    is_own = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Comment
+        fields = ["id", "text", "author", "is_own", "can_delete", "created_at"]
+
+    def get_author(self, obj):
+        a = obj.author
+        name = a.name or "Пользователь"
+        return {"name": name, "initials": "".join(p[0] for p in name.split()[:2]).upper(),
+                "photo": person_photo(_req(self.context), None, a),
+                "is_author": a.id == self.context.get("owner_id")}
+
+    def get_is_own(self, obj):
+        user = _req(self.context).user
+        return user.is_authenticated and obj.author_id == user.id
+
+    def get_can_delete(self, obj):
+        user = _req(self.context).user
+        return user.is_authenticated and user.id in (obj.author_id, self.context.get("owner_id"))

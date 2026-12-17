@@ -33,6 +33,11 @@ export default function RealtorRequest() {
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
+    // Кнопка активна всегда и говорит, чего не хватает: раньше она молча оставалась серой.
+    if (!consent) {
+      toast('Отметьте согласие на передачу контактов внизу формы');
+      return;
+    }
     setLoading(true);
     try {
       const r = await post('/realtor-requests/', {
@@ -64,7 +69,7 @@ export default function RealtorRequest() {
   }
 
   return (
-    <Screen scrollEnabled={!draggingSlider} contentStyle={{ paddingHorizontal: 24 }} header={<Header onBack={() => setEditing(false)} />} footer={<Button title="Подобрать специалистов" onPress={submit} disabled={!consent} loading={loading} />}>
+    <Screen scrollEnabled={!draggingSlider} contentStyle={{ paddingHorizontal: 24 }} header={<Header onBack={() => setEditing(false)} />} footer={<Button title="Подобрать специалистов" onPress={submit} loading={loading} />}>
       <T v="title">Напишите ваши требования или выберите фильтр</T>
       <T v="bodySm" style={{ marginTop: 6, marginBottom: 15 }}>Опишите объект, который ищете, или задайте параметры ниже.</T>
       <Input value={comment} onChangeText={setComment} multiline placeholder="Напишите ваши требования"
