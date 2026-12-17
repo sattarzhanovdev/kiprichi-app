@@ -48,6 +48,7 @@ class Order(BaseModel):
     provider = models.CharField(max_length=20, default="fake")
     provider_payment_id = models.CharField(max_length=100, blank=True, db_index=True)
     return_url = models.CharField(max_length=400, blank=True)
+    payment_url = models.CharField(max_length=1000, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
 

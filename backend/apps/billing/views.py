@@ -1,6 +1,10 @@
-from django.http import HttpResponse, HttpResponseRedirect
+import hmac
+import json
+
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -16,8 +20,9 @@ from .models import Entitlement, Order, Plan, Product
 
 def order_dict(o: Order, request=None):
     return {"id": o.id, "title": o.title, "amount": o.amount, "currency": o.currency, "status": o.status,
-            "payment_url": ((request.build_absolute_uri(f"/pay/fake/{o.id}/") if request else f"{_base()}/pay/fake/{o.id}/")
-                            if o.status in ("CREATED", "PENDING") else None),
+            "payment_url": (o.payment_url or None) if o.provider != "fake" and o.status == "PENDING" else
+                           ((request.build_absolute_uri(f"/pay/fake/{o.id}/") if request else f"{_base()}/pay/fake/{o.id}/")
+                            if o.provider == "fake" and o.status in ("CREATED", "PENDING") else None),
             "product": o.product.code if o.product else None, "plan": o.plan.code if o.plan else None,
             "period": o.period, "target_id": o.target_id, "created_at": o.created_at, "paid_at": o.paid_at}
 
@@ -126,10 +131,40 @@ def purchases(request):
 
 
 @csrf_exempt
+@require_POST
+def finik_webhook(request, order_id, token):
+    """Уведомление Finik об оплате. 200 — принято, иначе Finik повторит отправку."""
+    finik = services.PROVIDERS["finik"]
+    order = Order.objects.filter(pk=order_id, provider="finik").first()
+    if not order or not hmac.compare_digest(token, finik.webhook_token(order_id)):
+        return JsonResponse({"ok": False}, status=404)
+    try:
+        payload = json.loads(request.body)
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        return JsonResponse({"ok": False}, status=400)
+    try:
+        services.handle_finik_webhook(order, payload, finik.verify_request(request, payload))
+    except ApiError as e:
+        return JsonResponse({"ok": False}, status=e.status_code)
+    return JsonResponse({"ok": True})
+
+
+def finik_return(request, order_id):
+    """Возврат со страницы Finik в приложение. Сам ничего не начисляет: приложение спросит статус у сервера."""
+    order = Order.objects.filter(pk=order_id, provider="finik").first()
+    target = order.return_url if order else ""
+    if not target.startswith(("kirpichi://", "exp://", "exps://")):
+        target = "kirpichi://pay/return"
+    return AppRedirect(f"{target}{'&' if '?' in target else '?'}order_id={order_id}")
+
+
+@csrf_exempt
 def fake_payment_page(request, order_id):
     """PAY-02 (dev): страница фейкового провайдера. Кнопки шлют подписанный webhook, затем редирект обратно."""
     o = Order.objects.filter(pk=order_id).first()
-    if not o:
+    if not o or o.provider != "fake":
         return HttpResponse("Заказ не найден", status=404)
     if request.method == "POST":
         event = "payment.succeeded" if request.POST.get("result") == "ok" else "payment.failed"

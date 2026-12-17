@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -13,7 +14,10 @@ from django.utils import timezone
 from apps.core.models import tr
 from apps.core.utils import ApiError, audit, notify
 
+from .finik import FinikProvider
 from .models import Entitlement, Order, PaymentEvent, Plan, Product, Promotion, Refund, Subscription
+
+log = logging.getLogger("kirpichi")
 
 
 class FakeProvider:
@@ -39,10 +43,13 @@ class FakeProvider:
         return hmac.compare_digest(self.sign(payload), signature or "")
 
 
-PROVIDERS = {"fake": FakeProvider()}
+PROVIDERS = {"fake": FakeProvider(), "finik": FinikProvider()}
 
 
-def provider():
+def provider(product=None):
+    """Finik подключён только к пополнению «кирпичей»; остальные услуги идут через PAYMENT_PROVIDER."""
+    if product and product.code == "bricks_topup" and FinikProvider.configured():
+        return PROVIDERS["finik"]
     return PROVIDERS[settings.PAYMENT_PROVIDER]
 
 
@@ -116,11 +123,17 @@ def create_order(account, workspace, product_code=None, plan_code=None, period=1
             lst = Listing.objects.filter(id=target_id, author=account, status="PUBLISHED").first()
             if not lst:
                 raise ApiError("not_owner", "Продвигать можно только свои опубликованные объявления", 403)
+    prov = provider(product)
     order = Order.objects.create(account=account, workspace=workspace, product=product, plan=plan, period=period,
                                  target_id=target_id, title=title, amount=amount, currency="KGS",
-                                 idempotency_key=f"{account.id}:{idempotency_key}", provider=provider().code,
+                                 idempotency_key=f"{account.id}:{idempotency_key}", provider=prov.code,
                                  return_url=return_url, expires_at=timezone.now() + timedelta(minutes=30))
-    order.payment_url = provider().create_payment(order)
+    try:
+        order.payment_url = prov.create_payment(order)
+    except ApiError:
+        order.status = "FAILED"
+        order.save(update_fields=["status", "provider_payment_id"])
+        raise
     order.status = "PENDING"
     order.save()
     audit("order.create", order, account, None, {"amount": str(amount), "title": title})
@@ -139,14 +152,34 @@ def handle_webhook(provider_code, payload, signature):
         raise ApiError("invalid_signature", "Неверная подпись", 400)
     if not order:
         raise ApiError("not_found", "Заказ не найден", 404)
+    return settle(order, ev, payload.get("event"))
+
+
+def handle_finik_webhook(order, payload, valid):
+    """Finik сообщает об успешной оплате. Повторное уведомление ничего не начисляет второй раз."""
+    status = str(payload.get("status", "")).lower()
+    ev = PaymentEvent.objects.create(order=order, provider="finik", raw_payload=payload, signature_valid=valid,
+                                     event_type=status[:30])
+    if not valid:
+        log.error("finik: неверная подпись уведомления по заказу %s", order.id)
+        raise ApiError("invalid_signature", "Неверная подпись", 400)
+    if status != "succeeded":
+        return settle(order, ev, "payment.failed" if status == "failed" else "")
+    if not FinikProvider.matches(order, payload):
+        log.error("finik: уведомление не совпало с заказом %s (сумма, счёт или номер платежа)", order.id)
+        return order
+    return settle(order, ev, "payment.succeeded")
+
+
+def settle(order, ev, event):
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
-        if payload.get("event") == "payment.succeeded":
-            if order.status != "PAID":  # повторный webhook ничего не меняет
+        if event == "payment.succeeded":
+            if order.status not in ("PAID", "REFUNDED"):  # повторный webhook ничего не меняет
                 order.status, order.paid_at = "PAID", timezone.now()
                 order.save()
                 grant(order)
-        elif payload.get("event") == "payment.failed" and order.status == "PENDING":
+        elif event == "payment.failed" and order.status == "PENDING":
             order.status = "FAILED"
             order.save()
         ev.processed = True
@@ -227,7 +260,7 @@ def refund(order: Order, amount, reason, staff):
     if not reason:
         raise ApiError("validation_error", "Укажите причину", 400)
     with transaction.atomic():
-        rf_id = provider().refund(order, amount)
+        rf_id = PROVIDERS[order.provider].refund(order, amount)
         Refund.objects.create(order=order, amount=amount or order.amount, reason=reason, initiated_by=staff,
                               provider_refund_id=rf_id)
         order.status = "REFUNDED"

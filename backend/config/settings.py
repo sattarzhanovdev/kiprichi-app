@@ -152,6 +152,13 @@ YANDEX_MAPS_API_KEY = os.environ.get("YANDEX_MAPS_API_KEY", "")
 GEOCODER = os.environ.get("GEOCODER") or ("yandex" if YANDEX_GEOCODER_API_KEY else "nominatim")
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "fake")
 PAYMENT_WEBHOOK_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET", "fake-webhook-secret")
+# Finik: оплата пополнения «кирпичей». Без приватного ключа не включается.
+FINIK_ACCOUNT_ID = os.environ.get("FINIK_ACCOUNT_ID", "")
+FINIK_API_KEY = os.environ.get("FINIK_API_KEY", "")
+FINIK_BETA = os.environ.get("FINIK_BETA", "0") == "1"
+FINIK_TIMEOUT_SECONDS = int(os.environ.get("FINIK_TIMEOUT_SECONDS") or 15)
+# PEM одной строкой: переносы записаны как \\n.
+FINIK_PRIVATE_KEY = os.environ.get("FINIK_PRIVATE_KEY", "").replace("\\n", "\n")
 EXPO_PUSH_ENABLED = os.environ.get("EXPO_PUSH_ENABLED", "0") == "1"
 
 LOGGING = {
