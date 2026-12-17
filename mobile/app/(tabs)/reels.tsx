@@ -116,6 +116,8 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
   const [likes, setLikes] = useState<number>(reel.likes || 0);
   const [pop] = useState(() => new Animated.Value(1));
   const [paused, setPaused] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
+  const captionExpanded = active && captionOpen;
   const [heartPoint, setHeartPoint] = useState<{ x: number; y: number } | null>(null);
   const [heartMotion] = useState(() => new Animated.Value(0));
   const VolumeIcon = muted ? VolumeX : Volume2;
@@ -226,6 +228,7 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
       {/* Мягкие градиенты: сверху — под вкладки, снизу — под подпись. Центр кадра остаётся чистым. */}
       <LinearGradient pointerEvents="none" colors={[colors.overlay, 'transparent']} style={[st.grad, { top: 0, height: insets.top + 90 }]} />
       <LinearGradient pointerEvents="none" colors={['transparent', colors.scrimSoft, colors.scrimStrong]} locations={[0, 0.45, 1]} style={[st.grad, { bottom: 0, height: Math.round(height * 0.38) }]} />
+      {captionExpanded ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} /> : null}
       <Pressable feedback="none" style={StyleSheet.absoluteFill} onPress={onMediaTap} accessibilityRole="button"
         accessibilityLabel={reel.kind === 'video' ? (paused ? 'Продолжить видео' : 'Поставить видео на паузу') : 'Нравится'}
         accessibilityHint="Двойное касание — лайк">
@@ -283,12 +286,27 @@ function ReelItem({ reel, height, active, preload, muted, onToggleMute }: {
           ) : null}
         </View>
         {reel.listing ? <T v="heading" color={colors.paper} style={tabular}>{money(reel.listing.price, reel.listing.currency)}</T> : null}
-        <T v="bodySm" color={colors.paper} numberOfLines={2} style={[st.shadowText, { marginTop: 4 }]}>{reel.caption}</T>
+        {reel.caption ? <ReelCaption text={reel.caption} expanded={captionExpanded} onToggle={() => setCaptionOpen(!captionExpanded)} /> : null}
         {reel.listing ? <Button title="Подробнее об объекте" small style={{ marginTop: 12, height: 44 }} onPress={toCard} /> : null}
       </View>
       <ComplaintSheet visible={complaint} onClose={() => setComplaint(false)} targetType="reel" targetId={reel.id} />
       <View style={{ height: insets.top }} />
     </View>
+  );
+}
+
+/** Подпись: две строки и «ещё»; по касанию раскрывается целиком. Невидимая копия меряет, есть ли что раскрывать. */
+function ReelCaption({ text, expanded, onToggle }: { text: string; expanded: boolean; onToggle: () => void }) {
+  const [long, setLong] = useState(false);
+  return (
+    <Pressable feedback="none" disabled={!long} onPress={onToggle} hitSlop={8} style={{ marginTop: 4 }}
+      accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ expanded }}>
+      <View pointerEvents="none" aria-hidden style={st.captionMeasure}>
+        <T v="bodySm" onTextLayout={(e) => setLong(e.nativeEvent.lines.length > 2)}>{text}</T>
+      </View>
+      <T v="bodySm" color={colors.paper} numberOfLines={expanded ? undefined : 2} style={st.shadowText}>{text}</T>
+      {long ? <T v="bodySm" weight={600} color={colors.paper} style={[st.shadowText, { marginTop: 4 }]}>{expanded ? 'Свернуть' : 'ещё'}</T> : null}
+    </Pressable>
   );
 }
 
@@ -346,6 +364,7 @@ const st = StyleSheet.create({
   playIcon: { width: 66, height: 66, borderRadius: 33, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
   grad: { position: 'absolute', left: 0, right: 0 },
   shadowText: { textShadowColor: colors.overlay, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  captionMeasure: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
   side: { position: 'absolute', right: 12, alignItems: 'center', gap: 20 },
   sideBtn: { alignItems: 'center', gap: 4, width: 64 },
   contact: { marginLeft: 12, height: 30, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: colors.glass, alignItems: 'center', justifyContent: 'center' },
