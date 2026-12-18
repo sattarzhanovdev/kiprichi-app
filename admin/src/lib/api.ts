@@ -75,6 +75,14 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
+/** Закрытый файл (документы заявителей): обычная ссылка не передаёт токен, поэтому скачиваем сами. */
+export async function apiFile(path: string, retry = true): Promise<Blob> {
+  const r = await fetch(`${apiOrigin()}/admin-api${path}`, { headers: store.access ? { Authorization: `Bearer ${store.access}` } : {} });
+  if (r.status === 401 && retry && (await refresh())) return apiFile(path, false);
+  if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
+  return r.blob();
+}
+
 export function uuid() {
   return crypto.randomUUID();
 }

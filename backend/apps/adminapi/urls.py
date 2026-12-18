@@ -37,6 +37,7 @@ urlpatterns = [
     path("leads/board/", catalog.LeadsBoard.as_view()),
     path("overview/", catalog.Overview.as_view()),
     path("role-applications/", views.RoleApps.as_view()),
+    path("role-applications/<uuid:pk>/documents/<uuid:doc_id>/", views.RoleAppDocument.as_view()),
     path("role-applications/<uuid:pk>/<str:act>/", views.RoleAppAction.as_view()),
     path("moderation/listings/", views.ModerationListings.as_view()),
     path("moderation/listings/<uuid:pk>/<str:act>/", views.ModerationListingAction.as_view()),

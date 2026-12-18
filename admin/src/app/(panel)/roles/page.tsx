@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
+import { RoleDoc } from "@/components/RoleDoc";
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Status, Tabs, Textarea, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate, usePaged } from "@/lib/hooks";
@@ -68,13 +69,7 @@ export default function Roles() {
             <h3 className="mt-6 font-semibold">Документы</h3>
             <div className="mt-2 grid grid-cols-3 gap-4">
               {sel.documents.map((d: any) => (
-                <a key={d.id} href={d.url} target="_blank" rel="noreferrer" className="rounded-xl border border-line-soft bg-paper p-2 transition-colors hover:bg-fog">
-                  {/\.(jpe?g|png|webp)$/i.test(d.name) ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={d.url} alt="" className="aspect-[4/3] w-full rounded-lg bg-fog object-cover" />
-                  ) : <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-fog text-sm text-graphite">PDF</div>}
-                  <div className="mt-1 truncate text-xs">{d.kind} · {d.name}</div>
-                </a>
+                <RoleDoc key={d.id} role={sel.id} d={d} />
               ))}
               {!sel.documents.length ? <div className="text-sm text-danger">Документы не загружены</div> : null}
             </div>

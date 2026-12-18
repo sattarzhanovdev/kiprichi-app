@@ -3,7 +3,7 @@ export const ACTIONS: Record<string, string> = {
   "cabinet.switch": "Переключил кабинет", "listing.approve": "Опубликовал объявление", "listing.reject": "Отклонил объявление",
   "listing.submit": "Отправил объявление на проверку", "listing.block": "Заблокировал объявление", "listing.archive": "Снял объявление",
   "listing.hide": "Скрыл объявление", "listing.restore": "Вернул объявление в публикацию",
-  "pd.view_account": "Открыл личные данные пользователя", "pd.view_contact": "Открыл контакт клиента", "pd.export": "Выгрузил личные данные",
+  "pd.view_account": "Открыл личные данные пользователя", "pd.view_document": "Открыл документ заявителя", "pd.view_contact": "Открыл контакт клиента", "pd.export": "Выгрузил личные данные",
   "property.create": "Добавил объект в CRM", "property.delete": "Удалил объект из CRM", "property.update": "Изменил объект в CRM",
   "admin.login": "Вошёл в админку", "admin.login_failed": "Неудачная попытка входа",
   "role.approve": "Подтвердил роль", "role.reject": "Отклонил заявку на роль", "role.submit": "Подал заявку на роль",

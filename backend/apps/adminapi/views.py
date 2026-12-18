@@ -1,10 +1,12 @@
 """API админ-панели (экраны A-00…A-16). Доступ только сотрудникам платформы, права — по staff_role."""
+import os
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
 from django.core import signing
 from django.db.models import Count, Q, Sum
+from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
@@ -12,7 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Account, Organization, RoleProfile
+from apps.accounts.models import Account, Organization, RoleDocument, RoleProfile
 from apps.accounts.services import approve_role, check_otp, normalize_phone, request_otp
 from apps.accounts.views import RoleProfileSerializer, tokens_for
 from apps.billing.models import Order, PaymentEvent, Plan, Product, Promotion, Subscription
@@ -241,6 +243,31 @@ class RoleApps(StaffView):
             **RoleProfileSerializer(r, context={"request": request}).data,
             "account": {"id": r.account_id, "phone": r.account.phone, "name": r.account.name},
             "districts": [d.name_ru for d in r.districts.all()]})
+
+
+# Показываем в браузере только эти форматы; остальное (html, svg…) отдаём файлом, чтобы чужой скрипт не выполнился в админке.
+DOC_INLINE = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf"}
+
+
+class RoleAppDocument(StaffView):
+    """Документ заявителя. Прямые ссылки /media/private/ закрыты, файл отдаётся только сотруднику с правом на заявки."""
+    staff_perm = "roles"
+
+    def get(self, request, pk, doc_id):
+        doc = RoleDocument.objects.filter(pk=doc_id, role_profile_id=pk).select_related("role_profile").first()
+        try:
+            f = doc and doc.file.open("rb")
+        except FileNotFoundError:
+            f = None
+        if not f:
+            raise ApiError("not_found", "Документ не найден", 404)
+        ctype = DOC_INLINE.get(os.path.splitext(doc.file.name)[1].lower())
+        audit("pd.view_document", doc.role_profile, request.user, comment=doc.name, request=request)
+        r = FileResponse(f, content_type=ctype or "application/octet-stream", as_attachment=not ctype,
+                         filename=doc.name or os.path.basename(doc.file.name))
+        r["Cache-Control"] = "private, no-store"
+        r["X-Content-Type-Options"] = "nosniff"
+        return r
 
 
 class RoleAppAction(StaffView):
