@@ -165,16 +165,27 @@ export function PhotoChip({ children, status }: { children: ReactNode; status?: 
 
 /** Публикация, как в приложении: листаемые фото с плашками и точками, под ними адрес, цена и параметры. */
 export function ListingCard({ l }: { l: any }) {
-  const [i, setI] = useState(0);
+  // prev и dir нужны для анимации: какое фото уходит и в какую сторону листают.
+  const [{ i, prev, dir }, setPos] = useState({ i: 0, prev: -1, dir: 1 });
   const photos: string[] = l.photos || [];
-  const step = (d: number) => setI((i + d + photos.length) % photos.length);
+  const step = (d: number) => setPos((p) => ({ i: (p.i + d + photos.length) % photos.length, prev: p.i, dir: d }));
+  const motion = (k: number) => {
+    if (k === i) return prev < 0 ? "" : dir > 0 ? "animate-in-right" : "animate-in-left";
+    if (k === prev) return `${dir > 0 ? "animate-out-left" : "animate-out-right"} motion-reduce:invisible`;
+    return "invisible";
+  };
   const facts = [l.rooms ? `${l.rooms}-комн.` : null, l.area ? `${Number(l.area).toLocaleString("ru-RU")} м²` : null, l.floor ? `${l.floor} этаж` : null].filter(Boolean);
   return (
     <article className="group relative min-w-0">
       <div className="relative aspect-[1.55] overflow-hidden rounded-[18px] bg-track">
         {photos.length ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photos[i]} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 ease-[var(--ease-apple)] group-hover:scale-[1.02]" />
+          // Все фото карточки загружаются сразу, поэтому листание не ждёт сеть.
+          <div className="absolute inset-0 transition-transform duration-500 ease-[var(--ease-apple)] group-hover:scale-[1.02]">
+            {photos.map((src, k) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={k} src={src} alt="" loading="eager" fetchPriority={k ? "low" : "auto"} className={`absolute inset-0 h-full w-full object-cover motion-reduce:animate-none ${motion(k)}`} />
+            ))}
+          </div>
         ) : <div className="flex h-full items-center justify-center text-mist"><Icon name="home" size={30} /></div>}
         <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5">
           <PhotoChip status={l.status}>{STATUS_LABEL[l.status] || l.status}</PhotoChip>

@@ -53,8 +53,25 @@
   --animate-pop: kp-pop 0.18s var(--ease-apple);
   --animate-fade: kp-fade 0.18s var(--ease-apple);
   --animate-rise: kp-rise 0.24s var(--ease-apple);
+  --animate-in-right: kp-in-right 0.36s var(--ease-apple);
+  --animate-in-left: kp-in-left 0.36s var(--ease-apple);
+  --animate-out-left: kp-out-left 0.36s var(--ease-apple) forwards;
+  --animate-out-right: kp-out-right 0.36s var(--ease-apple) forwards;
 }
 
+/* Листание фото: новое въезжает с той стороны, куда переключили, старое уходит в противоположную. */
+@keyframes kp-in-right {
+  from { transform: translateX(100%); }
+}
+@keyframes kp-in-left {
+  from { transform: translateX(-100%); }
+}
+@keyframes kp-out-left {
+  to { transform: translateX(-100%); visibility: hidden; }
+}
+@keyframes kp-out-right {
+  to { transform: translateX(100%); visibility: hidden; }
+}
 @keyframes kp-pop {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: none; }

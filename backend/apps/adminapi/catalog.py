@@ -75,9 +75,12 @@ def listing_row(l, request):
 
 
 def listing_card(l, request):
+    from apps.listings.serializers import preview_url
+
     """Крупная карточка, как в приложении: до пяти фото для листания, этаж и обращения."""
     photos = [m.get("preview") or m.get("url") or m.get("thumb") for m in (l.public_media or []) if m.get("kind", "photo") == "photo"]
-    photos = [u if u.startswith("http") else abs_url(request, u) for u in photos if u]
+    # Уменьшенные копии, как в приложении: админка загружает все фото карточки заранее.
+    photos = [preview_url(request, u if u.startswith("http") else abs_url(request, u), "detail") for u in photos if u]
     return {**listing_row(l, request), "photos": photos[:5], "photos_total": len(photos), "floor": l.floor, "floors_total": l.floors_total}
 
 

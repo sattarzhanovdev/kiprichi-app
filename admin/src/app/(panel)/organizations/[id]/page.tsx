@@ -14,7 +14,7 @@ export default function OrganizationPage() {
   if (!q.data) return <ErrorBox error={q.error} />;
   const o = q.data;
   const st = o.stats;
-  const cover = o.listings.find((l: any) => l.photos?.length)?.photos[0];
+  const cover = o.listings.find((l: any) => l.photos?.length)?.photos[0].split("?preview=")[0]; // обложка широкая, берём оригинал
   const site = o.website ? (/^https?:\/\//.test(o.website) ? o.website : `https://${o.website}`) : null;
   return (
     <div className="space-y-8 pb-10">

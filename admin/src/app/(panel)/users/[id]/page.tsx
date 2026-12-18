@@ -23,7 +23,7 @@ export default function UserDetail() {
   if (!u.data) return <ErrorBox error={u.error} />;
   const d = u.data;
   const st = d.stats;
-  const cover = d.listings.find((l: any) => l.photos?.length)?.photos[0];
+  const cover = d.listings.find((l: any) => l.photos?.length)?.photos[0].split("?preview=")[0]; // обложка широкая, берём оригинал
 
   const blockToggle = async () => {
     try {
